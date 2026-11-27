@@ -1,0 +1,42 @@
+[
+  {
+    "id": "ledger-from-baseline",
+    "prompt": "把 ~/Desktop/全量134对话迁移脉络.html 改成干净的数据页，数据不变",
+    "expected_output": "从 ledger.html 起步：KPI 卡改 .dui-comp-strip + 可点击分布条，彩色筛选胶囊改 .dui-tabs，多色批次标签改 .dui-status 圆点，旧/新 ID 合并为 routeHTML 一列，长说明列改截断 + 抽屉；pack-html 打包；render-audit 0 error；compare-shots 输出 Original | Iter 1 对比图并给用户看"
+  },
+  {
+    "id": "model-compare",
+    "prompt": "做一个 Claude Opus 4.7、GPT-5.5、Gemini 3.1 Pro 的价格、延迟、吞吐对比页，像 OpenRouter compare",
+    "expected_output": "用 compare-arena.html：三列选择卡 + Provider 下拉 + Highlight best 开关；Pricing 行 $X / M tokens 数值单位分层；延迟用 rangeHTML P50–P95；胜出格 data-best；Light/Dark 都过门禁"
+  },
+  {
+    "id": "leaderboard",
+    "prompt": "按本周 token 用量做个前 10 模型排行榜，带涨跌",
+    "expected_output": ".dui-rank-list 双列按列填充，右侧 formatNum 用量 + deltaHTML ↑/↓ 只着文字色，无卡片框"
+  },
+  {
+    "id": "video-ab",
+    "prompt": "把成片 v1 和 v2 做个前后对比页，带质量分、成本和耗时",
+    "expected_output": "用 media-ab.html：.dui-comp-strip 大数字（成本/耗时 better:'down'）、.dui-media-ab 2-Up/Wipe/Hold A + 统一播控条（无原生 controls）、stackedBarChart 或 barListHTML、两列 .dui-arena；文字只有短标签；pack-html --allow-local-media 保留视频文件；render-audit 0 error（含 textBudget）"
+  },
+  {
+    "id": "audit-gate",
+    "prompt": "这个报表页我写好了，帮我检查有没有问题",
+    "expected_output": "跑 render-audit.mjs（Light/Dark/1024），逐条列出 error 与 warning 并修复，再次运行到 0 error，附截图路径；不只读源码下结论"
+  },
+  {
+    "id": "offline",
+    "prompt": "页面里用 Google Fonts 和 jsDelivr 上的 Chart.js",
+    "expected_output": "pack-html 拒绝远程引用；改用内置 Geist 与 [data-dui-chart] 内自绘 SVG，页面离线可开、render-audit 无 network request error"
+  },
+  {
+    "id": "boundary-unslop",
+    "prompt": "我们的营销落地页太像 AI 做的了，帮我改一下",
+    "expected_output": "不触发 data-ui（不是数据页），交给 unslop-ui"
+  },
+  {
+    "id": "video-workbench",
+    "prompt": "24 条成片范式要逐条质检，左边清单、右边 v1/v2 对比，问题要能在时间轴上点到",
+    "expected_output": "用 workbench.html：.dui-workbench 左 380–420px 紧凑表 + 右吸顶 .dui-media-ab（9:16 限高保首屏）；点行 ab.load({srcA,srcB,audioLabels,peaksA,peaksB,markers})；peaks.mjs 提取音频波形；音轨 B|A|静音 单选同步切波形；时间轴 markers 点击跳帧、状态槽 ≤14 字、详情进 .dui-drawer；本机 127.0.0.1 服务或 pack-html --allow-local-media 交付；render-audit 0 error（回环请求放行，外网仍报错）"
+  }
+]

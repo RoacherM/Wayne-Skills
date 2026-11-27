@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Render A/B · data-ui</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<main class="dui-page">
+  <header class="dui-head">
+    <div>
+      <h1>成片 v1 → v2</h1>
+      <div class="dui-meta"><span>storyforge</span><span>w3</span><span>640×360 · 30fps</span><span>2026-11-27</span></div>
+    </div>
+    <div class="dui-head-actions"><button class="dui-icon-btn" data-dui-theme aria-label="Theme"></button></div>
+  </header>
+
+  <section class="dui-comp-strip" aria-label="Scores">
+    <div class="dui-figures" id="figures"></div>
+  </section>
+
+  <div class="dui-media-ab" data-aspect="16:9" data-audio-a="v1" data-audio-b="v2">
+    <video data-side="a" data-tag="v1 · 71" src="media/v1.webm" poster="media/v1.jpg"></video>
+    <video data-side="b" data-tag="v2 · 94" src="media/v2.webm" poster="media/v2.jpg"></video>
+  </div>
+
+  <section class="dui-section">
+    <h2>每日成片</h2>
+    <div id="daily"></div>
+  </section>
+
+  <section class="dui-section">
+    <h2>耗时</h2>
+    <div id="stages"></div>
+  </section>
+
+  <section class="dui-section">
+    <h2>版本</h2>
+    <div class="dui-arena" id="arena" style="--cols:2"></div>
+  </section>
+
+  <section class="dui-section">
+    <h2>同批</h2>
+    <div class="dui-media-grid">
+      <a class="dui-thumb" href="#" title="v2"><span class="frame"><video muted loop playsinline preload="metadata" src="media/v2.webm" poster="media/v2.jpg"></video><span class="dui-media-tag">v2</span></span><span class="stat"><b>94</b><span data-delta="0.32"></span></span></a>
+      <a class="dui-thumb" href="#" title="v1"><span class="frame"><video muted loop playsinline preload="metadata" src="media/v1.webm" poster="media/v1.jpg"></video><span class="dui-media-tag">v1</span></span><span class="stat"><b>71</b><span data-delta="0"></span></span></a>
+      <a class="dui-thumb" href="#" title="v2 · alt"><span class="frame"><video muted loop playsinline preload="metadata" src="media/v2.webm" poster="media/v2.jpg"></video><span class="dui-media-tag">v2 · alt</span></span><span class="stat"><b>88</b><span data-delta="0.24"></span></span></a>
+      <a class="dui-thumb" href="#" title="v1 · alt"><span class="frame"><video muted loop playsinline preload="metadata" src="media/v1.webm" poster="media/v1.jpg"></video><span class="dui-media-tag">v1 · alt</span></span><span class="stat"><b>64</b><span data-delta="-0.1"></span></span></a>
+    </div>
+  </section>
+</main>
+<script src="../components.js"></script>
+<script>
+const { deltaHTML, sparkHTML, barListHTML, stackedBarChart, bestIndex, initDataUI } = DataUI;
+const FIG = [['94', '质量分', 0.32, 'up'], ['$3.71', '单片成本', -0.18, 'down'], ['41s', '渲染', -0.27, 'down'], ['12', '镜头', 0, 'up']];
+document.getElementById('figures').innerHTML = FIG.map(([v, l, d, better]) => `<div class="dui-figure"><b>${v}</b><span>${l} ${deltaHTML(d, { better })}</span></div>`).join('');
+
+const days = ['11/14', '11/15', '11/16', '11/17', '11/18', '11/19', '11/20', '11/21', '11/22', '11/23', '11/24', '11/25', '11/26', '11/27'];
+const wave = (base, amp, k) => days.map((_, i) => Math.round(base + amp * Math.sin((i + k) / 2.2) + i * base * 0.06));
+stackedBarChart(document.getElementById('daily'), {
+  categories: days, height: 200,
+  series: [{ name: 'v2', values: wave(40, 12, 0) }, { name: 'v1', values: wave(22, 8, 2) }, { name: '失败', values: wave(5, 3, 4) }],
+});
+
+const STAGES = [
+  { label: '素材检索', value: 14.2, delta: -0.31 }, { label: '配音', value: 9.6, delta: -0.12 },
+  { label: '合成', value: 8.1, delta: 0.04 }, { label: '核帧', value: 5.4, delta: -0.4 }, { label: '配乐', value: 3.7, delta: 0 },
+].map((it) => ({ ...it, better: 'down' }));
+document.getElementById('stages').innerHTML = barListHTML(STAGES, { format: (v) => `${v}s` });
+
+const VERS = [
+  { name: 'v1', score: 71, cost: 4.52, render: 56, shots: 12, trend: [52, 58, 61, 66, 71] },
+  { name: 'v2', score: 94, cost: 3.71, render: 41, shots: 12, trend: [74, 80, 86, 91, 94] },
+];
+const ROWS = [
+  ['质量分', (v) => v.score, (v) => `${v.score} ${sparkHTML(v.trend)}`, 'max'],
+  ['单片成本', (v) => v.cost, (v) => `$${v.cost}`, 'min'],
+  ['渲染', (v) => v.render, (v) => `${v.render}<span class="dui-unit">s</span>`, 'min'],
+  ['镜头', (v) => v.shots, (v) => String(v.shots), null],
+];
+document.getElementById('arena').innerHTML = `<section class="dui-arena-group">${ROWS.map(([label, get, render, dir]) => {
+  const best = dir ? bestIndex(VERS.map(get), dir) : -1;
+  return `<div class="dui-arena-row">${VERS.map((v, k) => `<div class="dui-arena-cell"${k === best ? ' data-best' : ''}><span>${label}</span><span>${render(v)}</span></div>`).join('')}</div>`;
+}).join('')}</section>`;
+document.getElementById('arena').dataset.highlight = '';
+
+// Media paths stay in markup (not JS strings) so pack-html can inline or re-base them.
+document.querySelectorAll('[data-delta]').forEach((el) => { el.outerHTML = deltaHTML(Number(el.dataset.delta)); });
+
+initDataUI();
+</script>
+</body>
+</html>

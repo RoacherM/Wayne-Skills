@@ -1,0 +1,102 @@
+/* data-ui tokens — Light/Dark via light-dark(); data-theme="light|dark" on <html> forces a mode.
+   Values: OpenRouter computed styles (2026-11-27) + Zachary Zhang 5-module spec. See references/openrouter-zenmux-patterns.md */
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/GeistMono-Latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* neutral ladder (>= 90% of area) */
+  --dui-bg: light-dark(#fcfcfe, #03080a);
+  --dui-surface: light-dark(#ffffff, #080f12);
+  --dui-fill: light-dark(rgba(3, 8, 10, 0.03), rgba(252, 252, 254, 0.05));
+  --dui-hover: light-dark(rgba(3, 8, 10, 0.02), rgba(252, 252, 254, 0.06));
+  --dui-line: light-dark(rgba(3, 8, 10, 0.08), rgba(252, 252, 254, 0.08));
+  --dui-line-strong: light-dark(rgba(3, 8, 10, 0.14), rgba(252, 252, 254, 0.14));
+  --dui-fg: light-dark(#181818, #fcfcfe);
+  --dui-fg-2: light-dark(#6a6a6a, rgba(252, 252, 254, 0.63));
+  /* faint: #737577 keeps >= 4.5:1 on #fcfcfe (OpenRouter's #8f9193 is 3.2:1) */
+  --dui-fg-3: light-dark(#737577, rgba(252, 252, 254, 0.5));
+
+  /* one accent (<= 10% of area), polarity flips with mode */
+  --dui-accent: light-dark(#7624f4, #c8ff00);
+  --dui-on-accent: light-dark(#fcfcfe, #03080a);
+  --dui-accent-soft: light-dark(rgba(118, 36, 244, 0.08), rgba(200, 255, 0, 0.08));
+
+  /* semantics: text colour only, plus 10% tint for "best" cells */
+  --dui-pos: light-dark(#007544, #34dfaa);
+  --dui-pos-dot: #00bf6f;
+  --dui-pos-bg: rgba(0, 191, 111, 0.1);
+  --dui-neg: light-dark(#bf0024, #ff5c7a);
+  --dui-neg-dot: #ff2d55;
+  --dui-warn: light-dark(#8a6000, #ffab00);
+  --dui-warn-dot: #e5a000;
+  --dui-info: light-dark(#0352c9, #4d8dff);
+  --dui-info-dot: #035ade;
+  --dui-idle-dot: light-dark(#a3a5a7, #5c6366);
+
+  /* chart series (only inside [data-dui-chart]); first series is the accent */
+  --dui-c1: var(--dui-accent);
+  --dui-c2: light-dark(#03080a, #fcfcfe);
+  --dui-c3: light-dark(#a3a5a7, #5c6366);
+  --dui-c4: light-dark(#0088fe, #4d8dff);
+  --dui-c5: light-dark(#00c49f, #34dfaa);
+  --dui-c6: light-dark(#ff8042, #ffab00);
+
+  /* type */
+  --dui-font: "Geist", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --dui-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --dui-text: 14px;
+  --dui-text-lg: 16px;
+  --dui-title: 18px;
+  --dui-display: 24px;
+  --dui-figure: 32px;
+  --dui-caption: 12px;
+
+  /* 4px grid */
+  --dui-1: 4px;
+  --dui-2: 8px;
+  --dui-3: 12px;
+  --dui-4: 16px;
+  --dui-5: 20px;
+  --dui-6: 24px;
+  --dui-8: 32px;
+  --dui-10: 40px;
+  --dui-12: 48px;
+  --dui-16: 64px;
+
+  --dui-r-sm: 4px;
+  --dui-r-md: 6px;
+  --dui-r-lg: 8px;
+  --dui-r-xl: 12px;
+  --dui-control: 32px;
+  --dui-shadow-sm: 0 1px 2px rgba(3, 8, 10, 0.06);
+  --dui-shadow-pop: 0 8px 24px rgba(3, 8, 10, 0.12);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--dui-bg);
+  color: var(--dui-fg);
+  font: 450 var(--dui-text) / 1.6 var(--dui-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--dui-accent); outline-offset: 2px; }

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Migration ledger · data-ui</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<main class="dui-page">
+  <header class="dui-head">
+    <div>
+      <h1>对话迁移台账</h1>
+      <div class="dui-meta"><span>feishu EZGxpQ</span><span>rev 2674</span><span>w0–w9</span><span>2026-11-27 07:50</span></div>
+    </div>
+    <div class="dui-head-actions">
+      <button class="dui-icon-btn" data-dui-theme aria-label="Theme"></button>
+    </div>
+  </header>
+
+  <section class="dui-comp-strip" aria-label="Distribution">
+    <div class="dui-figures" id="figures"></div>
+    <div class="dui-dist" id="dist"></div>
+  </section>
+
+  <div class="dui-toolbar">
+    <div class="dui-tabs" role="tablist" id="tabs"></div>
+    <label class="dui-search"><span class="dui-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></span><input id="q" placeholder="范式、垂类、ID" aria-label="Search"><kbd>/</kbd></label>
+  </div>
+
+  <div class="dui-table-wrap">
+    <table class="dui-table" id="ledger">
+      <thead>
+        <tr>
+          <th class="num" data-key="row"><button>#</button></th>
+          <th data-key="cat"><button>垂类</button></th>
+          <th data-key="name"><button>范式</button></th>
+          <th>迁移路由</th>
+          <th data-key="bucket"><button>状态</button></th>
+          <th class="num" data-key="films"><button>复刻片</button></th>
+          <th class="num" data-key="tasks"><button>批量选题</button></th>
+          <th>异常</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</main>
+<aside class="dui-drawer" aria-label="Detail"></aside>
+<script src="../components.js"></script>
+<script>
+const { esc, icon, meterHTML, routeHTML, statusHTML, initDataUI } = DataUI;
+const BUCKETS = {
+  main: { label: '11/19 主批', tone: 'pos', color: 'var(--dui-pos-dot)' },
+  q0: { label: '11/26 补迁', tone: 'info', color: 'var(--dui-info-dot)' },
+  first: { label: '11/16 第一批', tone: 'idle', color: 'var(--dui-fg-3)' },
+  skip: { label: '未迁', tone: 'neg', color: 'var(--dui-neg-dot)' },
+};
+const CATS = ['社会时政', '摄影', '财经', '科技', '美食', '教育'];
+const NAMES = ['新闻背景解读', '事件速报', '观点评论', '演讲精选', '场景拍摄指南', '后期调色', '作品赏析', '财报速读', '行业观察', '产品评测', '开箱测评', '菜谱教学', '探店', '课程拆解', '考试规划', '公开课精选', '人物采访', '纪实短片', '数据新闻', '图解科普', '城市漫游', '器材推荐', '投资入门', '健康科普'];
+const hex = (n) => (n * 2654435761 >>> 0).toString(16).padStart(8, '0');
+const ROWS = NAMES.map((name, k) => {
+  const bucket = k % 9 === 7 ? 'skip' : k % 5 === 3 ? 'q0' : k % 7 === 1 ? 'first' : 'main';
+  const migrated = bucket !== 'skip';
+  return {
+    row: k + 2, cat: CATS[k % CATS.length], name, bucket,
+    oldId: hex(k + 11) + '-4850', oldW: `w${k % 10}`,
+    newId: migrated ? hex(k + 97) + '-7ab8' : null, newW: migrated ? `w${(k * 3) % 10}` : null,
+    films: migrated ? 1 + (k * 7) % 4 : null,
+    tasks: bucket === 'main' ? [18, 2, 350, 79, 13, 8, 37, 6, 41][k % 9] : null,
+    note: bucket === 'skip' ? '素材画质偏低，暂缓' : (k % 6 === 4 ? '续做原 v19' : ''),
+  };
+});
+const maxTasks = Math.max(...ROWS.map((r) => r.tasks ?? 0));
+const count = (fn) => ROWS.filter(fn).length;
+const FILTERS = Object.fromEntries(Object.keys(BUCKETS).map((b) => [b, (r) => r.bucket === b]));
+FILTERS.migrated = (r) => r.bucket !== 'skip';
+
+document.getElementById('figures').innerHTML =
+  `<button class="dui-figure" data-dui-filter="all" aria-pressed="true"><b>${ROWS.length}</b><span>全部</span></button>`
+  + `<button class="dui-figure" data-dui-filter="migrated" aria-pressed="false"><b>${count(FILTERS.migrated)}</b><span>已迁</span></button>`
+  + Object.entries(BUCKETS).map(([k, b]) => `<button class="dui-figure" data-dui-filter="${k}" aria-pressed="false"><b>${count(FILTERS[k])}</b>${statusHTML(b.tone, b.label)}</button>`).join('');
+document.getElementById('dist').innerHTML = Object.entries(BUCKETS)
+  .map(([k, b]) => `<button data-dui-filter="${k}" aria-pressed="false" aria-label="${esc(b.label)} ${count(FILTERS[k])}" title="${esc(b.label)} ${count(FILTERS[k])}" style="--w:${count(FILTERS[k])};--c:${b.color}"></button>`).join('');
+document.getElementById('tabs').innerHTML =
+  `<button class="dui-tab" role="tab" data-dui-filter="all">全部 <small>${ROWS.length}</small></button>`
+  + CATS.map((c) => `<button class="dui-tab" role="tab" data-dui-filter="cat:${c}">${c} <small>${count((r) => r.cat === c)}</small></button>`).join('');
+CATS.forEach((c) => { FILTERS[`cat:${c}`] = (r) => r.cat === c; });
+
+const ui = initDataUI();
+ui.table({
+  table: '#ledger', search: '#q', rows: ROWS, filters: FILTERS, idField: 'row', drawer: ui.drawer,
+  searchFields: ['name', 'cat', 'oldId', 'newId', 'note'],
+  defaultSort: { key: 'row', dir: 'ascending' },
+  rowHTML: (r) => `<tr data-id="${r.row}">`
+    + `<td class="num dim">${r.row}</td><td>${esc(r.cat)}</td><td class="name">${esc(r.name)}</td>`
+    + `<td>${routeHTML({ id: r.oldId, node: r.oldW, href: '#' + r.oldId }, r.newId && { id: r.newId, node: r.newW, href: '#' + r.newId })}</td>`
+    + `<td>${statusHTML(BUCKETS[r.bucket].tone, BUCKETS[r.bucket].label)}</td>`
+    + `<td class="num">${r.films ?? '<span class="dim">—</span>'}</td>`
+    + `<td class="num">${r.tasks ? meterHTML(r.tasks, maxTasks, { label: String(r.tasks) }) : '<span class="dim">—</span>'}</td>`
+    + `<td class="note" title="${esc(r.note)}">${esc(r.note)}</td>`
+    + `<td><span class="dui-row-actions"><button class="dui-icon-btn" data-dui-copy="${esc(r.newId ?? r.oldId)}" aria-label="Copy ID">${icon('copy')}</button></span></td>`
+    + '</tr>',
+  detail: (r) => ({
+    title: r.name,
+    pairs: [
+      ['垂类', esc(r.cat)], ['状态', statusHTML(BUCKETS[r.bucket].tone, BUCKETS[r.bucket].label)],
+      ['旧对话', `<span class="dui-route"><span>${esc(r.oldId)}</span><small>${r.oldW}</small></span>`],
+      ['新对话', r.newId ? `<span class="dui-route"><span>${esc(r.newId)}</span><small>${r.newW}</small></span>` : '—'],
+      ['复刻片', r.films ?? '—'], ['批量选题', r.tasks ?? '—'], ['说明', esc(r.note || '—')],
+    ],
+  }),
+});
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@
 | `unslop-ui` | 把「一看就是 AI 生成」的界面改成有自己性格的设计：先审出 slop，定方向，再按间距、颜色、图标、文案、字体、布局、细节、画面、动效九遍改。可拍网页快照、可出 10 秒 story 视频。本地加了一份审美参考 `references/recent.md`（[recent.design](https://recent.design) 精选作品的共同做法）和拉取最新精选的 `scripts/recent.mjs`。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 无；快照和视频要 Playwright + Chromium，视频还要 ffmpeg |
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
+| `data-ui` | 按 OpenRouter / ZenMux 风格生成以数字、无框图表和视频/多媒体 A/B 对比为主体的单文件 HTML 数据页：自带 Geist + 90:10 中性色与单一极性强调色 token、开放无框组件（`.dui-comp-strip`、开放细线表、`.dui-arena`、`.dui-workbench`）、借用 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的 Canvas 2D 波形拖拽条 + `ffmpeg` `peaks.mjs`、`pack-html.mjs` 离线单文件打包、无头 Chrome `render-audit.mjs` 量化门禁与 `compare-shots.mjs` 前后对比板 | Node.js ≥ 22；Chrome（优先 Google Chrome 解码 H.264），`peaks.mjs` 需 `ffmpeg` |
 
 ## 全局 skill 清单
 
@@ -22,7 +23,7 @@
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 9 个、storyforge |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 10 个、storyforge |
 | `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-creator、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
 | `external` | 别的工具自己装的（值写着装法） | 那个工具自己管 | colab-operator、ego-browser、wayne-herdr-mods |
 
@@ -95,7 +96,7 @@ bash global/nowledge/apply.sh --remove   # 卸载 LaunchAgent（日志保留）
 ```bash
 git clone https://github.com/RoacherM/Wayne-Skills ~/Projects/sides/wayne-skills && cd ~/Projects/sides/wayne-skills
 node bin/wayne-skills.js sync                     # 本仓库的 skill 软链进 ~/.agents/skills，改 SKILL.md 即生效
-npm test                                          # 安装器、Nowledge、doc-lint 与统一评审脚本测试，无外部依赖
+npm test                                          # 安装器、Nowledge、doc-lint、data-ui 与统一评审脚本测试（Node ≥ 22；有本机 Chrome / ffmpeg 时跑实机用例）
 ```
 
 加新 skill：建 `skills/<name>/SKILL.md`（可带 `evals/evals.json`），在 `global/skills.json` 的 `links` 里加一行，跑 `sync`。

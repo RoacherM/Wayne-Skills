@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model arena · data-ui</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<main class="dui-page">
+  <header class="dui-head">
+    <div>
+      <h1>Claude Opus 4.7 vs GPT-5.5 vs Gemini 3.1 Pro</h1>
+      <div class="dui-meta"><span>openrouter.ai/api</span><span>p50 / p95 · 7d</span><span>2026-11-27</span></div>
+    </div>
+    <div class="dui-head-actions">
+      <div class="dui-menu">
+        <button class="dui-btn" aria-haspopup="menu">Export <span class="dui-icon"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></button>
+        <ul class="dui-menu-list" role="menu">
+          <li><button role="menuitem">CSV <span class="dui-icon"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span></button>
+            <ul class="dui-menu-list" role="menu"><li><button role="menuitem">Overview</button></li><li><button role="menuitem">Pricing</button></li><li><button role="menuitem">All rows</button></li></ul>
+          </li>
+          <li><button role="menuitem">PNG</button></li>
+          <li><button role="menuitem">Copy link</button></li>
+        </ul>
+      </div>
+      <button class="dui-icon-btn" data-dui-theme aria-label="Theme"></button>
+    </div>
+  </header>
+
+  <div class="dui-arena-bar">
+    <label class="dui-switch"><input type="checkbox" data-dui-highlight="#arena" checked> Highlight best</label>
+    <button class="dui-btn dui-btn-primary"><span class="dui-icon"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Add model</button>
+  </div>
+
+  <div class="dui-arena" id="arena"></div>
+
+  <section class="dui-section">
+    <h2>Weekly tokens</h2>
+    <ol class="dui-rank-list" id="rank"></ol>
+  </section>
+</main>
+<script src="../components.js"></script>
+<script>
+const { esc, icon, formatNum, formatPrice, formatMs, deltaHTML, rangeHTML, bestIndex, multipleOf, initDataUI } = DataUI;
+const MODELS = [
+  { name: 'Claude Opus 4.7', mark: 'A', author: 'Anthropic', providers: ['Google Vertex', 'Anthropic', 'Amazon Bedrock'], ctx: 1_000_000, inP: 8, outP: 40, cache: 0.8, ttft: [740, 1890], tps: [62, 88], swe: 79.4, gpqa: 86.1, reasoning: true },
+  { name: 'GPT-5.5', mark: 'O', author: 'OpenAI', providers: ['OpenAI', 'Azure'], ctx: 1_050_000, inP: 5, outP: 30, cache: 0.5, ttft: [520, 1440], tps: [96, 131], swe: 76.8, gpqa: 88.4, reasoning: true },
+  { name: 'Gemini 3.1 Pro', mark: 'G', author: 'Google', providers: ['Google AI Studio'], ctx: 1_048_576, inP: 2, outP: 12, cache: 0.2, ttft: [610, 2210], tps: [118, 164], swe: 74.1, gpqa: 87.0, reasoning: true },
+];
+const unit = (u) => `<span class="dui-unit">${u}</span>`;
+// [label, value(m), render(m, best), direction]
+const GROUPS = [
+  ['Overview', [
+    ['Author', null, (m) => `<a href="#">${esc(m.author)}</a>`],
+    ['Context length', (m) => m.ctx, (m) => `${formatNum(m.ctx)} ${unit('tokens')}`, 'max'],
+    ['Reasoning', null, (m) => (m.reasoning ? `<span style="color:var(--dui-pos)" title="Yes">${icon('check')}</span>` : '—')],
+  ]],
+  ['Pricing', [
+    ['Input', (m) => m.inP, (m, b) => `${formatPrice(m.inP)} ${unit('/ M tokens')} <span class="dui-x">${multipleOf(m.inP, b)}</span>`, 'min'],
+    ['Output', (m) => m.outP, (m, b) => `${formatPrice(m.outP)} ${unit('/ M tokens')} <span class="dui-x">${multipleOf(m.outP, b)}</span>`, 'min'],
+    ['Cache read', (m) => m.cache, (m) => `${formatPrice(m.cache)} ${unit('/ M tokens')}`, 'min'],
+  ]],
+  ['Performance', [
+    ['Latency p50–p95', (m) => m.ttft[0], (m) => rangeHTML(m.ttft[0], m.ttft[1], 2400, { unit: 'ms', format: String }), 'min'],
+    ['Throughput p50', (m) => m.tps[0], (m, b) => `${m.tps[0]} ${unit('tok/s')} <span class="dui-x">${multipleOf(m.tps[0], b)}</span>`, 'max'],
+    ['First token p50', (m) => m.ttft[0], (m) => formatMs(m.ttft[0]), 'min'],
+  ]],
+  ['Benchmarks', [
+    ['SWE-bench Verified', (m) => m.swe, (m) => `${m.swe.toFixed(1)}${unit('%')}`, 'max'],
+    ['GPQA Diamond', (m) => m.gpqa, (m) => `${m.gpqa.toFixed(1)}${unit('%')}`, 'max'],
+  ]],
+];
+
+const head = `<div class="dui-arena-head">${MODELS.map((m) => `<div class="dui-arena-card">
+  <div class="dui-arena-pick"><span class="dui-mark">${esc(m.mark)}</span>${esc(m.name)}
+    <span class="dui-row-actions"><button class="dui-icon-btn" aria-label="Info">${icon('info')}</button><button class="dui-icon-btn" aria-label="Open">${icon('external')}</button><button class="dui-icon-btn" aria-label="Remove">${icon('close')}</button></span></div>
+  <span class="dui-select-wrap"><select class="dui-select" aria-label="Provider" ${m.providers.length < 2 ? 'disabled' : ''}>${m.providers.map((p) => `<option>${esc(p)}</option>`).join('')}</select></span>
+</div>`).join('')}</div>`;
+
+const body = GROUPS.map(([title, rows]) => `<section class="dui-arena-group"><h2>${title}</h2>${rows.map(([label, get, render, dir]) => {
+  const values = get ? MODELS.map(get) : [];
+  const best = get && dir ? bestIndex(values, dir) : -1;
+  const bestValue = best >= 0 ? values[best] : null;
+  return `<div class="dui-arena-row">${MODELS.map((m, k) => `<div class="dui-arena-cell"${k === best ? ' data-best' : ''}><span>${label}</span><span>${render(m, bestValue)}</span></div>`).join('')}</div>`;
+}).join('')}</section>`).join('');
+document.getElementById('arena').innerHTML = head + body;
+
+const RANK = [
+  ['DeepSeek V4.1 Flash', 'deepseek', 77.2e12, 0.24], ['Hy4 flash', 'tencent', 35.6e12, 9.99], ['DeepSeek V4.1', 'deepseek', 14.2e12, -0.11],
+  ['GLM 5.3 Flash', 'z-ai', 13.5e12, 0.27], ['GPT-6 Luna', 'openai', 7.47e12, -0.16], ['Claude Opus 5.5', 'anthropic', 6.44e12, -0.14],
+  ['MiniMax M3.1', 'minimax', 4.76e12, 0.21], ['Kimi K3.1 Pro', 'moonshotai', 4.67e12, 0.31], ['Nemotron 3 Ultra', 'nvidia', 4.28e12, 0.25], ['GLM 5.3', 'z-ai', 4.07e12, 0.22],
+];
+document.getElementById('rank').innerHTML = RANK.map(([name, by, tokens, d], k) => `<li>
+  <span class="n">${k + 1}.</span><span class="dui-mark">${esc(by[0].toUpperCase())}</span>
+  <span class="who"><a href="#" title="${esc(name)}">${esc(name)}</a><span>by ${esc(by)}</span></span>
+  <span class="use"><span>${formatNum(tokens)} tokens</span>${deltaHTML(d)}</span>
+</li>`).join('');
+
+initDataUI();
+</script>
+</body>
+</html>

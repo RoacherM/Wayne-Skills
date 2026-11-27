@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replica QA · data-ui</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+</head>
+<body>
+<main class="dui-page">
+  <header class="dui-head">
+    <div>
+      <h1>24 范式复刻质检</h1>
+      <div class="dui-meta"><span>storyforge</span><span>w0–w9</span><span>v1 → v2</span><span>2026-11-27</span></div>
+    </div>
+    <div class="dui-head-actions"><button class="dui-icon-btn" data-dui-theme aria-label="Theme"></button></div>
+  </header>
+
+  <section class="dui-comp-strip" aria-label="Scores">
+    <div class="dui-figures" id="figures"></div>
+    <div class="dui-dist" id="dist"></div>
+  </section>
+
+  <div class="dui-workbench">
+    <div class="dui-workbench-list">
+      <div class="dui-toolbar">
+        <label class="dui-search"><span class="dui-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg></span><input id="q" placeholder="范式" aria-label="Search"><kbd>/</kbd></label>
+      </div>
+      <div class="dui-table-wrap">
+        <table class="dui-table" id="list">
+          <thead><tr>
+            <th class="num" data-key="row"><button>#</button></th>
+            <th data-key="name"><button>范式</button></th>
+            <th class="num" data-key="score"><button>分</button></th>
+            <th class="num" data-key="delta"><button>Δ</button></th>
+            <th class="num" data-key="issues"><button>问题</button></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="dui-workbench-stage">
+      <div class="dui-media-ab" id="ab" data-aspect="16:9" data-audio-a="v1" data-audio-b="v2"></div>
+    </div>
+  </div>
+</main>
+<aside class="dui-drawer" aria-label="Detail"></aside>
+<script src="../components.js"></script>
+<script>
+const { esc, deltaHTML, statusHTML, initDataUI, mediaAB } = DataUI;
+const NAMES = ['新闻背景解读', '事件速报', '观点评论', '演讲精选', '场景拍摄', '后期调色', '作品赏析', '财报速读', '行业观察', '产品评测', '开箱测评', '菜谱教学', '探店', '课程拆解', '考试规划', '公开课', '人物采访', '纪实短片', '数据新闻', '图解科普', '城市漫游', '器材推荐', '投资入门', '健康科普'];
+const ISSUES = [
+  { tone: 'neg', label: '口型不同步', detail: '第 2 镜配音比口型晚约 6 帧，重新对齐音轨后复渲。' },
+  { tone: 'warn', label: '字幕溢出', detail: '竖屏安全区外 2 个字，缩小字号或换行。' },
+  { tone: 'warn', label: '素材重复', detail: '与第 9 行复用同一空镜，换素材库第 3 候选。' },
+  { tone: 'info', label: '转场偏快', detail: '0.2s 硬切，按范式标杆改 0.4s 叠化。' },
+];
+const mkPeaks = (seed, boost) => Array.from({ length: 72 }, (_, i) => {
+  const v = Math.abs(Math.sin((i + seed) * 0.42) * 0.65 + Math.cos(i * 1.15 - seed) * 0.35) * boost;
+  return Math.round(Math.min(1, Math.max(0.08, v)) * 100) / 100;
+});
+const ROWS = NAMES.map((name, k) => {
+  const score = 58 + ((k * 29 + 7) % 41);
+  const prev = Math.max(40, score - 12 + ((k * 11) % 17));
+  const n = (k * 5) % 4;
+  return {
+    row: k + 1, name, score, prev, delta: (score - prev) / prev,
+    issues: n, marks: Array.from({ length: n }, (_, j) => ({ t: 0.6 + j * 0.9 + (k % 3) * 0.2, ...ISSUES[(k + j) % ISSUES.length] })),
+    peaksA: mkPeaks(k + 1, 0.78), peaksB: mkPeaks(k + 3, 1),
+    // Media paths stay plain strings here only because the workbench loads clips on demand; pack with
+    // --allow-local-media and keep media/ next to the output, or serve from 127.0.0.1.
+    a: 'media/v1.webm', b: 'media/v2.webm',
+  };
+});
+const pass = ROWS.filter((r) => r.score >= 85).length;
+const fail = ROWS.filter((r) => r.score < 70).length;
+document.getElementById('figures').innerHTML = [
+  [ROWS.length, '范式', null], [pass, '达标', 'pos'], [ROWS.length - pass - fail, '待修', 'warn'], [fail, '重做', 'neg'],
+  [ROWS.reduce((s, r) => s + r.issues, 0), '问题', null],
+].map(([v, l, tone]) => `<div class="dui-figure"><b>${v}</b>${tone ? statusHTML(tone, l) : `<span>${l}</span>`}</div>`).join('');
+document.getElementById('dist').innerHTML = [[pass, 'var(--dui-pos-dot)'], [ROWS.length - pass - fail, 'var(--dui-warn-dot)'], [fail, 'var(--dui-neg-dot)']]
+  .map(([w, c]) => `<button style="--w:${w};--c:${c}" aria-label="${w}" title="${w}"></button>`).join('');
+
+const ui = initDataUI();
+const ab = mediaAB(document.getElementById('ab'));
+let current = null;
+const select = (row) => {
+  current = row;
+  document.querySelectorAll('#list tbody tr').forEach((tr) => tr.setAttribute('aria-current', String(tr.dataset.id === String(row.row))));
+  ab.load({
+    srcA: row.a, srcB: row.b, labelA: `v1 · ${row.prev}`, labelB: `v2 · ${row.score}`,
+    audioLabels: { b: 'v2', a: 'v1' }, peaksA: row.peaksA, peaksB: row.peaksB, markers: row.marks,
+    onMarker: (m) => ui.drawer.open(m.label, [['范式', esc(row.name)], ['时间', `${m.t.toFixed(1)}s`], ['级别', statusHTML(m.tone, m.label)], ['说明', esc(m.detail)]]),
+  });
+};
+ui.table({
+  table: '#list', search: '#q', rows: ROWS, filters: {}, idField: 'row', searchFields: ['name'],
+  defaultSort: { key: 'row', dir: 'ascending' },
+  rowHTML: (r) => `<tr data-id="${r.row}" aria-current="${current?.row === r.row}">
+    <td class="num dim">${r.row}</td><td class="name">${esc(r.name)}</td><td class="num">${r.score}</td>
+    <td class="num">${deltaHTML(r.delta)}</td><td class="num">${r.issues || '<span class="dim">—</span>'}</td></tr>`,
+});
+document.querySelector('#list tbody').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (tr) select(ROWS.find((r) => String(r.row) === tr.dataset.id));
+});
+select(ROWS[1]);
+</script>
+</body>
+</html>
