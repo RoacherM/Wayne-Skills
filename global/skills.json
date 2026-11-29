@@ -10,7 +10,7 @@
     "ub-mode": "skills/ub-mode",
     "unslop-ui": "skills/unslop-ui",
     "vibe-coding": "skills/vibe-coding",
-    "storyforge": "~/Projects/formless/storyforge/skills/storyforge"
+    "storyforge": "~/Desktop/Projects/formless/storyforge/skills/storyforge"
   },
   "remote": {
     "anthropics/skills": ["skill-creator"],
@@ -22,6 +22,6 @@
   "external": {
     "colab-operator": "随 colab 命令行（google-colab-cli）安装",
     "ego-browser": "随 ego lite 应用安装",
-    "wayne-herdr-mods": "node ~/Projects/sides/herdr-relay/dist/wayne-herdr-mods.mjs install"
+    "wayne-herdr-mods": "node ~/Desktop/Projects/sides/herdr-relay/dist/wayne-herdr-mods.mjs install"
   }
 }

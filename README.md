@@ -28,14 +28,14 @@
 | `external` | 别的工具自己装的（值写着装法） | 那个工具自己管 | colab-operator、ego-browser、wayne-herdr-mods |
 
 ```bash
-W=~/Projects/sides/wayne-skills/bin/wayne-skills.js
+W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js
 node $W sync            # 装齐清单里缺的，给本机有的 agent 建链接；可以反复跑
 node $W sync --prune    # 同上，再列出清单外的 skill（只列，不动）
 node $W sync --prune --yes   # 真的把清单外的 skill 移到 ~/.agents/backup/sync-<时间>/
 node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 ```
 
-增删全局 skill：改 `global/skills.json`，跑 `sync --prune` 看清单外有什么，确认后加 `--yes`，再提交。别的工具（如 `colab`）自己装的 skill 也会出现在清单外：要留就写进 `external`。换机器：clone 本仓库到 `~/Projects/sides/wayne-skills`，跑 `sync`。
+增删全局 skill：改 `global/skills.json`，跑 `sync --prune` 看清单外有什么，确认后加 `--yes`，再提交。别的工具（如 `colab`）自己装的 skill 也会出现在清单外：要留就写进 `external`。换机器：clone 本仓库到 `~/Desktop/Projects/sides/wayne-skills`，跑 `sync`。
 
 各 agent 读哪里：
 
@@ -94,7 +94,7 @@ bash global/nowledge/apply.sh --remove   # 卸载 LaunchAgent（日志保留）
 ## 本地开发
 
 ```bash
-git clone https://github.com/RoacherM/Wayne-Skills ~/Projects/sides/wayne-skills && cd ~/Projects/sides/wayne-skills
+git clone https://github.com/RoacherM/Wayne-Skills ~/Desktop/Projects/sides/wayne-skills && cd ~/Desktop/Projects/sides/wayne-skills
 node bin/wayne-skills.js sync                     # 本仓库的 skill 软链进 ~/.agents/skills，改 SKILL.md 即生效
 npm test                                          # 安装器、Nowledge、doc-lint、data-ui 与统一评审脚本测试（Node ≥ 22；有本机 Chrome / ffmpeg 时跑实机用例）
 ```
