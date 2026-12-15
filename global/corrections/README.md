@@ -1,10 +1,10 @@
 # Corrections
 
-纠偏的目标是让同类问题在当前仓库和后续新仓库都不再重犯，同时支持多个分屏/仓库并行开发而不发生写冲突或越界改仓。
+保留当时发生的事，理解用户为什么这么选，让下一次协作更顺手。结合用户接受、修改和否定的做法检验你的理解。遇到反例时，修正原来的判断。
 
 ## 当用户纠正你，或说「记一下 / log this」时
 
-1. **提炼模式而非单次事故**：用一句话写清「什么情境 → 先怎么做 → 为什么」（例如「流程慢时先删逻辑上重复的步骤，不加行数或时间门槛」），保持统一骨架，不堆 corner case。先读 `~/.agents/MEMORY.md` 与当前仓库 `AGENTS.md`，避免重复记已有条文。
+1. **分开记事实和推断**。先读 `~/.agents/MEMORY.md` 和当前仓库的 `AGENTS.md`，对照相关记录。写清当时的目标、你的做法和用户的反馈。把你推测的原因留在正文里，说明下次能怎样验证。只有用户明确表达或多次交互支持的做法才写进 `rule`，一次选择不自动变成通用要求。
 2. **仅限当前仓库 → 直接改本仓 `AGENTS.md`**：写进当前打开仓库的 `AGENTS.md`（对应章节或 `## 教训`），随任务改动一并提交。
 3. **跨仓库经验 → 投递单文件到 `inbox/`（严禁从业务仓跨界直改 `wayne-skills` 或 `~/.agents/MEMORY.md`）**：
    新建唯一命名的卡片 `~/.agents/corrections/inbox/<YYYYMMDD-HHMMSS>-<slug>-<pid>.md`（目录不存在先 `mkdir -p`），物理避免多 Agent 并发覆写：
@@ -12,14 +12,17 @@
    ```markdown
    ---
    target: MEMORY.md#编码与验证
-   rule: - **短标题**：什么情境 → 怎么做，为什么。
+   rule: - **短标题** 在什么情况下怎么做，写明已知的理由。
    ---
 
    ## 触发
-   用户的纠正原意与当时场景
+   当时要解决什么问题，我做了什么，用户接受、修改或否定了什么。
 
    ## 分歧
-   原先的做法 vs 实际需要的协作或工程模式
+   我原先的假设与用户实际反馈有哪些出入。
+
+   ## 我的理解，待后续反馈检验
+   哪个原因可能解释这些选择？下次怎么做，出现什么反馈时需要修正判断？
    ```
 
    `target` 按层级三选一：
@@ -31,7 +34,7 @@
 ## 汇总合入（收口或维护 `wayne-skills` 时执行）
 
 ```bash
-W=~/Projects/sides/wayne-skills/bin/wayne-skills.js
+W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js
 node "$W" inbox           # 列出 inbox/ 中待合入的纠偏卡
 node "$W" inbox --apply   # 加锁合入 MEMORY.md#<小节>（自动去重、同步 global/MEMORY.md 与 ~/.agents/MEMORY.md，归档至 promoted/）
 ```

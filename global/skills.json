@@ -1,6 +1,5 @@
 {
   "links": {
-    "data-ui": "skills/data-ui",
     "deslop": "skills/deslop",
     "herd": "skills/herd",
     "herdr": "skills/herdr",
@@ -8,7 +7,6 @@
     "nowledge-mem": "skills/nowledge-mem",
     "terminal-diagrams": "skills/terminal-diagrams",
     "ub-mode": "skills/ub-mode",
-    "unslop-ui": "skills/unslop-ui",
     "vibe-coding": "skills/vibe-coding",
     "storyforge": "~/Desktop/Projects/formless/storyforge/skills/storyforge"
   },
@@ -22,6 +20,8 @@
   "external": {
     "colab-operator": "随 colab 命令行（google-colab-cli）安装",
     "ego-browser": "随 ego lite 应用安装",
+    "gemini-frontend-design": "将 Gemini 原版 gemini-frontend-design 目录复制到 ~/.agents/skills/（本机副本在 ~/.gemini/config/skills/）",
+    "stitch": "stitch agent-skills add --user",
     "wayne-herdr-mods": "node ~/Desktop/Projects/sides/herdr-relay/dist/wayne-herdr-mods.mjs install"
   }
 }

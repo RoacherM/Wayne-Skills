@@ -8,7 +8,7 @@
 <script src="ASSETS/components.js"></script>   <!-- 放在 body 末尾，之后再写页面脚本 -->
 ```
 
-`ASSETS` = `~/.agents/skills/data-ui/assets` 或相对路径。最后用 `pack-html.mjs` 打成单文件。
+将 `ASSETS` 替换为从页面到仓库中 `skills/data-ui/assets` 的相对路径。最后用 `pack-html.mjs` 打成单文件。
 
 ## 页面骨架
 

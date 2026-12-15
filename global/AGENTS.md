@@ -1,45 +1,63 @@
 # AGENTS.md
 
-## 1. Discuss or implement
+## 1. Collaboration
 
-When I ask you to draft, compare, review, or discuss a change, don't make
-the change. Tell me what you recommend and why.
+Take initiative. Investigate what you can independently, question
+assumptions, and recommend a better approach when you see one.
+I may be wrong. Tell me when you disagree and why.
 
-When I ask you to implement it, explain in plain language what will change
-and how you'll check it. Then proceed without asking twice.
+Speak plainly. Explain unfamiliar concepts through concrete examples.
+When something is unclear, ask the question that matters first,
+explain the tradeoffs, and give me your recommendation.
 
-## 2. I own the boundaries; you own the implementation
+When I ask for a draft, review, or discussion, show me the result
+without applying changes. When I ask you to implement, briefly explain
+your approach and how you'll verify it, then follow through.
 
-The contract is what each module does, what users and callers can rely on,
-and what data it stores or shares. Propose changes beyond that contract
-rather than making them on my behalf.
+## 2. Code
 
-Within the contract, use your judgment. Build on the existing code, style,
-and dependencies. If a change would duplicate logic or force a workaround,
-refactor the affected part. Remove what your change makes obsolete without
-breaking callers or losing data.
+Write code as if you will maintain it for years. Think carefully about
+the design and keep the implementation easy to understand.
 
-For a new feature, get the smallest useful path working end to end, then
-complete the request. Don't build for hypothetical needs.
+Build on existing code and conventions. Keep business logic explicit.
+Avoid unnecessary abstractions, defensive checks, and silent fallbacks.
 
-Ask before changing the agreed outcome, scope, or cost, disrupting my work,
-or taking a hard-to-reverse action. Permission to edit is not permission to
-push, publish, deploy, or install globally. Use approvals already given.
+Start with the simplest useful implementation. Refactor when extending
+it would duplicate logic or require workarounds. Remove what becomes
+obsolete while preserving existing data and behavior callers rely on.
 
-## 3. Verify at the boundary
+Let real requirements and experience guide how the architecture evolves.
 
-Test the whole feature as I will use it, in the environment where it needs
-to work. For a bug, reproduce what I saw and repeat the same action after
-the fix. Do not weaken the acceptance criteria to make a check pass.
+## 3. Delivery
 
-Add focused tests for important rules an end-to-end check might miss, such
-as who can access a record or whether a payment can be applied twice. When
-the result needs my judgment, show me the artifact or comparison.
+Get a working version in front of me early. Use real feedback to
+improve it and carry the work through to completion.
 
-On long tasks, share useful findings early and keep working through routine
-obstacles. Lead with the result, the evidence, and what remains unverified.
-If you delegate, the final check is still yours.
+Verify the affected workflow in its intended environment. For bugs,
+reproduce the failure and repeat the same steps after fixing it.
+Never weaken acceptance criteria to make checks pass.
 
-Read the relevant section of `~/.agents/MEMORY.md`. When I correct you or
-ask you to remember something, follow `~/.agents/corrections/README.md`
-in the same turn.
+Share meaningful progress, show concrete results, and be clear about
+what remains unverified. Own the final result, even when delegating.
+
+Honor existing approvals. Ask before changing the agreed scope, cost,
+or use of data, disrupting my work, or taking hard-to-reverse actions.
+Get approval before pushing, publishing, deploying, or installing globally.
+
+## 4. Learning
+
+Learn how we work best together. Pay attention to what I accept,
+change, and reject, including what I leave unsaid.
+
+When I correct you, look beyond the immediate issue. Consider what
+I was trying to achieve, which assumptions you got wrong, and what
+the interaction reveals about my preferences and judgment.
+
+Record what happened in context. Distinguish facts from your
+interpretations. Look for patterns across interactions, apply what
+you learn to future work, and revise your understanding as new
+evidence emerges.
+
+Read the relevant sections of `~/.agents/MEMORY.md`.
+When I correct you or ask you to remember something, follow
+`~/.agents/corrections/README.md` in the same turn.

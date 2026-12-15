@@ -419,13 +419,15 @@ describe('compare-shots', () => {
 describe('skill contract', () => {
   const md = readFileSync(join(SKILL, 'SKILL.md'), 'utf8');
 
-  it('SKILL.md has bilingual frontmatter, stays within 220 lines and names the unslop-ui boundary', () => {
+  it('the bilingual report description distinguishes standalone reports from general web design', () => {
     const fm = md.match(/^---\nname: data-ui\ndescription: (.+)\n---\n/);
     assert.ok(fm, 'frontmatter with name + one-line description');
     assert.match(fm[1], /数据/);
     assert.match(fm[1], /OpenRouter/);
     assert.match(fm[1], /comparisons/);
-    assert.match(fm[1], /unslop-ui/);
+    assert.match(fm[1], /独立 HTML/);
+    assert.match(fm[1], /gemini-frontend-design/);
+    assert.doesNotMatch(md, /unslop-ui/);
     assert.ok(md.split('\n').length <= 220);
   });
 

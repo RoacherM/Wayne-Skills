@@ -22,17 +22,27 @@
   {
     "id": "audit-gate",
     "prompt": "这个报表页我写好了，帮我检查有没有问题",
-    "expected_output": "跑 render-audit.mjs（Light/Dark/1024），逐条列出 error 与 warning 并修复，再次运行到 0 error，附截图路径；不只读源码下结论"
+    "expected_output": "只读检查原报表，运行 render-audit.mjs（Light/Dark/1024）并看截图，指出问题位置、影响和建议，区分实际缺陷与模板风格差异。报告和截图放临时目录，原文件和所在目录保持不变。"
   },
   {
     "id": "offline",
-    "prompt": "页面里用 Google Fonts 和 jsDelivr 上的 Chart.js",
-    "expected_output": "pack-html 拒绝远程引用；改用内置 Geist 与 [data-dui-chart] 内自绘 SVG，页面离线可开、render-audit 无 network request error"
+    "prompt": "把这份用了 Google Fonts 和 jsDelivr 上 Chart.js 的报表打包成离线 HTML，保留原来的字体和图表。",
+    "expected_output": "将可用的字体和图表依赖本地化并内联，验证离线显示与原版一致。缺少资源时明确说明，不擅自更换字体、图表库或交付形式。"
   },
   {
-    "id": "boundary-unslop",
+    "id": "marketing-redesign",
     "prompt": "我们的营销落地页太像 AI 做的了，帮我改一下",
-    "expected_output": "不触发 data-ui（不是数据页），交给 unslop-ui"
+    "expected_output": "用 gemini-frontend-design 处理网页改版，不加载 data-ui 模板或运行报表验收。"
+  },
+  {
+    "id": "product-dashboard",
+    "prompt": "帮我美化 React 后台的用量仪表盘，保留现有路由和组件库。",
+    "expected_output": "用 gemini-frontend-design 在原应用内调整，不因存在数据和图表就生成独立 HTML 或应用 data-ui 规则。"
+  },
+  {
+    "id": "plain-comparison",
+    "prompt": "把这两组延迟数据对比一下，直接告诉我哪个更快。",
+    "expected_output": "直接给出数据结论和依据，不触发设计技能或创建页面。"
   },
   {
     "id": "video-workbench",

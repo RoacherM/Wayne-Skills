@@ -89,6 +89,52 @@ test('the repo manifest only links skills that exist in the repo', () => {
   }
 });
 
+const fakeInstaller = (home) => (source, names) => {
+  for (const name of names) skill(join(home, '.agents/skills', name), source);
+};
+
+test('sync repairs dangling skill-creator links from the shared source and preserves the Codex built-in', () => {
+  const home = fresh();
+  const name = 'skill-creator';
+  const builtin = join(home, '.codex/skills/.system', name);
+  const shared = join(home, '.agents/skills', name);
+  skill(builtin, 'Codex');
+  for (const agent of LINKED_AGENTS) {
+    mkdirSync(join(home, agent.home), { recursive: true });
+    linkSkill(home, agent, name);
+    assert.ok(!existsSync(join(home, agent.skills, name, 'SKILL.md')));
+  }
+  sync(home, readManifest(), { installRemote: fakeInstaller(home) });
+  assert.equal(readFileSync(join(shared, 'SKILL.md'), 'utf8'), 'anthropics/skills');
+  for (const agent of LINKED_AGENTS) {
+    assert.equal(readFileSync(join(home, agent.skills, name, 'SKILL.md'), 'utf8'), 'anthropics/skills');
+  }
+  assert.equal(readFileSync(join(builtin, 'SKILL.md'), 'utf8'), 'Codex');
+});
+
+test('sync keeps external design tools and leaves both retired UI skills out of global discovery', () => {
+  const home = fresh();
+  const root = join(home, '.agents/skills');
+  const claude = join(home, '.claude/skills');
+  const manifest = readManifest();
+  for (const name of ['gemini-frontend-design', 'stitch']) skill(join(root, name), name);
+  skill(join(claude, 'gemini-frontend-design'), 'local Gemini copy');
+  const retired = ['data-ui', 'unslop-ui'];
+  const legacyLinks = Object.fromEntries(retired.map((name) => [name, `skills/${name}`]));
+  sync(home, { links: legacyLinks });
+  for (const name of retired) assert.ok(existsSync(join(claude, name, 'SKILL.md')));
+  const installRemote = fakeInstaller(home);
+  sync(home, manifest, { prune: true, installRemote });
+  sync(home, manifest, { installRemote });
+  for (const dir of [root, claude]) {
+    for (const name of retired) assert.ok(!readdirSync(dir).includes(name), name);
+    for (const name of ['gemini-frontend-design', 'stitch']) {
+      assert.ok(existsSync(join(dir, name, 'SKILL.md')), name);
+    }
+  }
+  assert.equal(readFileSync(join(claude, 'gemini-frontend-design/SKILL.md'), 'utf8'), 'local Gemini copy');
+});
+
 test('sync fetches a files entry only when its destination is missing', () => {
   const home = fresh();
   const calls = [];

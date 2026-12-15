@@ -1,6 +1,6 @@
 # Wayne Skills
 
-我的全局 skill 清单和我自己写的 skill。本机 `~/.agents/skills` 里装什么，只由 [`global/skills.json`](global/skills.json) 决定；`bin/wayne-skills.js sync` 让本机和清单一致，并给 Claude Code / Codex / Pi / Epi / Factory Droid / Grok / Antigravity 准备链接。
+[`global/skills.json`](global/skills.json) 记录由 `bin/wayne-skills.js sync` 管理的全局技能。仓库还保留部分可手动使用的工具。
 
 ## 本仓库的 skill
 
@@ -12,30 +12,34 @@
 | `herd` | 多 Agent 并行编排与跨机/跨 CLI 协同（2+ Worker 并行、跨机如 `cpu2`、多模型擂台、无人值守长任务）：开工前并发试探本机/远端 7 个编码 CLI（`agy` / `claude` / `codex` / `pi` / `epi` / `droid` / `grok`），用 `fcntl.flock` 保护的 `board.jsonl` + `BRIEF.md` + `roster.json` 分工，由 `herd-watchd.py` 在 `Herdr.app`（`hc` 默认，支持 `coordinator.mode=notify` 不打断左屏输入）或旧版 `herdr` 上做 `@mention` 唤醒、`blocked` 延迟补发、打回重做追踪与截止/冷场/额度巡检。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；Herdr.app（`hc`）或 `herdr` |
 | `implicit-state-machines` | 原样一句提示词：找出应用里所有隐式状态机，选同时提升 UX、DX、AX 且不破坏现有功能的方案 | 无 |
 | `deslop` | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
-| `unslop-ui` | 把「一看就是 AI 生成」的界面改成有自己性格的设计：先审出 slop，定方向，再按间距、颜色、图标、文案、字体、布局、细节、画面、动效九遍改。可拍网页快照、可出 10 秒 story 视频。本地加了一份审美参考 `references/recent.md`（[recent.design](https://recent.design) 精选作品的共同做法）和拉取最新精选的 `scripts/recent.mjs`。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 无；快照和视频要 Playwright + Chromium，视频还要 ffmpeg |
+| [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
-| `data-ui` | 按 OpenRouter / ZenMux 风格生成以数字、无框图表和视频/多媒体 A/B 对比为主体的单文件 HTML 数据页：自带 Geist + 90:10 中性色与单一极性强调色 token、开放无框组件（`.dui-comp-strip`、开放细线表、`.dui-arena`、`.dui-workbench`）、借用 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的 Canvas 2D 波形拖拽条 + `ffmpeg` `peaks.mjs`、`pack-html.mjs` 离线单文件打包、无头 Chrome `render-audit.mjs` 量化门禁与 `compare-shots.mjs` 前后对比板 | Node.js ≥ 22；Chrome（优先 Google Chrome 解码 H.264），`peaks.mjs` 需 `ffmpeg` |
+| [`data-ui`](skills/data-ui/SKILL.md)（仅仓库） | 保留 HTML 报表和媒体 A/B 质检模板、离线打包、浏览器验收、截图对比和基于 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的音频波形控件 | Node.js ≥ 22、Chrome，提取波形需 ffmpeg |
 
 ## 全局 skill 清单
 
-`global/skills.json` 列出本机全部全局 skill，分三类（另支持可选 `files` 拉取外部支撑目录）：
+通用网页设计与改版使用 `gemini-frontend-design`。NSH 应用遵循 `nsh-design-guides`，操作 Stitch 项目使用 `stitch`。
+
+`global/skills.json` 按来源分为三类，另可用 `files` 拉取外部支撑目录。
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 10 个、storyforge |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 8 个、storyforge |
 | `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-creator、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
-| `external` | 别的工具自己装的（值写着装法） | 那个工具自己管 | colab-operator、ego-browser、wayne-herdr-mods |
+| `external` | 本机已有的外部技能，缺失时提示安装方法 | 各自维护 | colab-operator、ego-browser、gemini-frontend-design、stitch、wayne-herdr-mods |
 
 ```bash
 W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js
 node $W sync            # 装齐清单里缺的，给本机有的 agent 建链接；可以反复跑
 node $W sync --prune    # 同上，再列出清单外的 skill（只列，不动）
-node $W sync --prune --yes   # 真的把清单外的 skill 移到 ~/.agents/backup/sync-<时间>/
+node $W sync --prune --yes   # 移除清单外的软链，将清单外的实体目录移到 ~/.agents/backup/sync-<时间>/
 node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 ```
 
-增删全局 skill：改 `global/skills.json`，跑 `sync --prune` 看清单外有什么，确认后加 `--yes`，再提交。别的工具（如 `colab`）自己装的 skill 也会出现在清单外：要留就写进 `external`。换机器：clone 本仓库到 `~/Desktop/Projects/sides/wayne-skills`，跑 `sync`。
+换机器时，把仓库克隆到 `~/Desktop/Projects/sides/wayne-skills`，运行 `sync`。共享的 `skill-creator` 来自 `anthropics/skills`，位于 `~/.agents/skills/skill-creator`。这个目录丢失时，运行 `sync` 就能补回。Codex 自带的同名技能位于 `~/.codex/skills/.system/`，由 Codex 管理。
+
+增删全局 skill 时，先改 `global/skills.json`，运行 `sync --prune` 查看清单外的技能。其他工具安装的技能也会出现在这里。只有列出的技能全部都要移除时才加 `--yes`，要长期保留的外部技能可登记到 `external`。
 
 各 agent 读哪里：
 
@@ -51,7 +55,7 @@ node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 ## 全局 AGENTS.md 与 MEMORY.md
 
 全局规则做两层拆分，换机器 clone 仓库后跑一次 `link.sh` 即可同步：
-- [`global/AGENTS.md`](global/AGENTS.md)（常驻所有会话）：只写 5 条跨任务通用原则（先想清楚再动手、极简优先、精准边界与模块长期归属、目标驱动与长任务播报、按场景索引个人偏好），不耦合任何具体 Skill 名字。
+- [`global/AGENTS.md`](global/AGENTS.md) 在所有会话中生效，分为协作、代码、交付和学习四节。纠错时记录实际发生的事，单独写下对原因的推断，再根据后续反馈修正。
 - [`global/MEMORY.md`](global/MEMORY.md)（拷到 `~/.agents/MEMORY.md`，按需读取）：按 `界面与原型 / 编码与验证 / 文档与沟通 / 环境与配额` 四节沉淀个人工作习惯与跨项目历史纠偏记录，避免常驻规则越积越重。
 - **多 Agent 并行无锁纠偏收件箱**（[`global/corrections/`](global/corrections/)）：各分屏/业务仓遇到跨仓纠偏时，只往 `~/.agents/corrections/inbox/<时间>-<slug>-<pid>.md` 投递独立卡片，不越界直改 `MEMORY.md`；统一用 `wayne-skills inbox [--apply]` 加锁去重合入 `global/MEMORY.md` 与 `~/.agents/MEMORY.md` 并归档至 `promoted/`（`AGENTS.md` 与 `vibe-coding` 卡片保留待人工审阅）。
 
