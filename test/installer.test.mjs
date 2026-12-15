@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -159,6 +159,86 @@ test('update selects by local name and keeps renamed skills separate from ordina
   assert.deepEqual(update('skill-forge'), [renamed]);
   assert.deepEqual(update('skill-creator'), []);
   assert.deepEqual(update(), ['-y --no-audit skills add anthropics/skills -s alpha -s beta -g -y -a codex', renamed]);
+});
+
+test('sync keeps NSH guides alongside the original entries and references, including after local edits', () => {
+  const home = fresh();
+  const repo = fresh();
+  const names = ['nsh', 'nsh-design-guides'];
+  const remote = { 'longbridge/nsh': names };
+  const { guides } = readManifest();
+  mkdirSync(join(repo, 'global/guides'), { recursive: true });
+  for (const name of names) writeFileSync(join(repo, guides[name]), `local ${name}`);
+  const installRemote = (source, selected) => {
+    assert.deepEqual(selected, names);
+    fakeInstaller(home)(source, selected);
+    const skills = Object.fromEntries(names.map(name => [name, { source, sourceType: 'github' }]));
+    writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
+    for (const name of names) writeFileSync(join(home, '.agents/skills', name, 'ref.md'), 'ref');
+  };
+
+  const run = () => sync(home, { remote, guides }, { repo, installRemote });
+  assert.deepEqual(run().slice(-2), names.map(name => `${name} 已同步本地指南`));
+  for (const name of names) {
+    const dir = join(home, '.agents/skills', name);
+    assert.equal(readFileSync(join(dir, 'SKILL.md'), 'utf8'), `local ${name}`);
+    assert.equal(readFileSync(join(dir, 'upstream.md'), 'utf8'), 'longbridge/nsh');
+    assert.equal(readFileSync(join(dir, 'ref.md'), 'utf8'), 'ref');
+  }
+  assert.deepEqual(run(), []);
+  writeFileSync(join(repo, guides.nsh), 'revised');
+  assert.deepEqual(run(), ['nsh 已同步本地指南']);
+  assert.equal(readFileSync(join(home, '.agents/skills/nsh/SKILL.md'), 'utf8'), 'revised');
+  assert.equal(readFileSync(join(home, '.agents/skills/nsh/upstream.md'), 'utf8'), 'longbridge/nsh');
+  assert.deepEqual(run(), []);
+});
+
+test('sync leaves unrelated NSH copies and links alone even when the lock is stale', () => {
+  const home = fresh();
+  const repo = fresh();
+  skill(join(repo, 'linked'), 'linked');
+  sync(home, { links: { nsh: 'linked' } }, { repo });
+  skill(join(home, '.agents/skills/nsh-design-guides'), 'unrelated');
+  const skills = { nsh: { source: 'longbridge/nsh' }, 'nsh-design-guides': { source: 'someone/else' } };
+  writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
+  const { guides } = readManifest();
+  assert.deepEqual(sync(home, { remote: { 'longbridge/nsh': Object.keys(skills) }, guides }), []);
+  assert.equal(readFileSync(join(repo, 'linked/SKILL.md'), 'utf8'), 'linked');
+  assert.equal(readFileSync(join(home, '.agents/skills/nsh-design-guides/SKILL.md'), 'utf8'), 'unrelated');
+});
+
+test('a guide requires a declared remote name and a regular entry file', () => {
+  const home = fresh();
+  const root = join(home, '.agents/skills');
+  const source = 'longbridge/nsh';
+  const skills = { nsh: { source }, 'nsh-design-guides': { source } };
+  skill(join(root, 'nsh-design-guides'), 'retired');
+  mkdirSync(join(root, 'nsh'));
+  skill(join(home, 'mine'), 'private');
+  symlinkSync(join(home, 'mine/SKILL.md'), join(root, 'nsh/SKILL.md'));
+  writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
+  const { guides } = readManifest();
+  assert.deepEqual(sync(home, { remote: { [source]: ['nsh'] }, guides }), []);
+  assert.equal(readFileSync(join(home, 'mine/SKILL.md'), 'utf8'), 'private');
+  assert.equal(readFileSync(join(root, 'nsh-design-guides/SKILL.md'), 'utf8'), 'retired');
+});
+
+test('update nsh restores its local guide after the CLI replaces the folder and leaves the other skill alone', () => {
+  const home = fresh();
+  const root = join(home, '.agents/skills');
+  const names = ['nsh', 'nsh-design-guides'];
+  const skills = Object.fromEntries(names.map(name => [name, { source: 'longbridge/nsh', sourceType: 'github' }]));
+  for (const name of names) skill(join(root, name), 'previous');
+  writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
+  writeFileSync(join(home, 'npx'), '#!/bin/sh\necho refreshed > "$HOME/.agents/skills/nsh/SKILL.md"\n', { mode: 0o755 });
+  const result = spawnSync(process.execPath, [join(REPO, 'bin/wayne-skills.js'), 'update', 'nsh'], {
+    env: { ...process.env, HOME: home, PATH: home },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(root, 'nsh/SKILL.md'), 'utf8'), readFileSync(join(REPO, readManifest().guides.nsh), 'utf8'));
+  assert.equal(readFileSync(join(root, 'nsh/upstream.md'), 'utf8'), 'refreshed\n');
+  assert.equal(readFileSync(join(root, 'nsh-design-guides/SKILL.md'), 'utf8'), 'previous');
 });
 
 test('sync keeps external design tools and leaves both retired UI skills out of global discovery', () => {

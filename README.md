@@ -41,6 +41,8 @@ node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 
 共享版使用 `skill-forge`，Codex 内置版保留 `skill-creator`。清单中的 `{ "name": "skill-creator", "as": "skill-forge" }` 让安装器从 `anthropics/skills` 按原名拉取，安装到 `~/.agents/skills/skill-forge`。缺失时运行 `sync` 补回，单独更新用 `node "$W" update skill-forge`。
 
+`guides` 给两个远程技能指定了本地入口，分别是 [NSH 开发](global/guides/nsh.md) 和 [NSH 界面设计](global/guides/nsh-design-guides.md)。修改入口后运行 `node "$W" sync`。更新官方资料用 `node "$W" update nsh nsh-design-guides`。两条命令都将本地内容写入安装目录的 `SKILL.md`，保留官方的 `upstream.md` 和 `references/`。指南内的相对链接从安装目录解析。
+
 增删全局 skill 时，先改 `global/skills.json`，运行 `sync --prune` 查看清单外的技能。其他工具安装的技能也会出现在这里。只有列出的技能全部都要移除时才加 `--yes`，要长期保留的外部技能可登记到 `external`。
 
 各 agent 读哪里：
@@ -103,6 +105,8 @@ bash global/nowledge/apply.sh --remove   # 卸载 LaunchAgent（日志保留）
 git clone https://github.com/RoacherM/Wayne-Skills ~/Desktop/Projects/sides/wayne-skills && cd ~/Desktop/Projects/sides/wayne-skills
 node bin/wayne-skills.js sync                     # 本仓库的 skill 软链进 ~/.agents/skills，改 SKILL.md 即生效
 npm test                                          # 安装器、Nowledge、doc-lint、data-ui 与统一评审脚本测试（Node ≥ 22；有本机 Chrome / ffmpeg 时跑实机用例）
+node dev/check-nsh.mjs                            # 用 PATH 中的 nsh 在临时项目检查、构建和测试两份指南里的示例
+node dev/check-nsh.mjs /path/to/nsh               # 指定另一版 CLI 复测，离线时可设置 NSH_TSC 指向 TypeScript 7 编译器
 ```
 
 加新 skill：建 `skills/<name>/SKILL.md`（可带 `evals/evals.json`），在 `global/skills.json` 的 `links` 里加一行，跑 `sync`。

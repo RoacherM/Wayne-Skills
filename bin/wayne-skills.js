@@ -8,6 +8,7 @@
 // The manifest has three kinds of entry:
 //   links    ~/.agents/skills/<name> is a symlink to a local checkout (this repo, or another repo). Edits are live.
 //   remote   installed as a copy by the skills CLI (`npx skills add <source> -s <name>`); `update` refreshes it.
+//   guides   optional local entry points for remote skills. Keep the upstream guide and its references beside them.
 //   external installed and refreshed by another tool (the value says which command); we only check it is there.
 //   files    a folder copied from GitHub ("owner/repo/path") to a local path, for files that skills reference
 //            outside their own folder (pstack skills read ../../docs, so ~/.agents/docs). `update` refreshes it.
@@ -16,7 +17,7 @@
 // exists and create that agent's skills directory, so each run leaves more stray directories in ~.
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
+  copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -127,6 +128,30 @@ const readLock = (home) => (existsSync(lockPath(home)) ? JSON.parse(readFileSync
 /** `~/x` is under home, a relative path is under the repo. */
 const resolvePath = (home, repo, p) => (p.startsWith('~/') ? join(home, p.slice(2)) : isAbsolute(p) ? p : join(repo, p));
 
+// The skills CLI replaces the whole directory on refresh. Save its entry once per install.
+function writeGuide(dir, guide) {
+  const entry = join(dir, 'SKILL.md');
+  if (!lstatSync(dir).isDirectory() || !lstatSync(entry).isFile()) return false;
+  const content = readFileSync(guide, 'utf8');
+  if (readFileSync(entry, 'utf8') === content) return false;
+  const upstream = join(dir, 'upstream.md');
+  if (!lstat(upstream)) copyFileSync(entry, upstream);
+  writeFileSync(entry, content);
+  return true;
+}
+
+function applyGuides(home, repo, { remote = {}, guides = {} }, lock, names = Object.keys(lock)) {
+  const log = [];
+  for (const name of names) {
+    if (!guides[name]) continue;
+    const entries = remote[lock[name].source];
+    if (!entries?.some((entry) => localName(entry) === name)) continue;
+    const dir = join(home, '.agents', 'skills', name);
+    if (writeGuide(dir, resolvePath(home, repo, guides[name]))) log.push(`${name} 已同步本地指南`);
+  }
+  return log;
+}
+
 const wantedNames = (manifest) =>
   new Set([...Object.keys(manifest.links ?? {}), ...remoteNames(manifest), ...Object.keys(manifest.external ?? {})]);
 
@@ -221,6 +246,7 @@ export function sync(home, manifest, { repo = REPO, prune = false, now = new Dat
       writeFileSync(lockPath(home), `${JSON.stringify(lock, null, 2)}\n`);
       log.push(`lock 去掉 ${dropped} 条`);
     }
+    log.push(...applyGuides(home, repo, manifest, lock.skills));
   }
   return log;
 }
@@ -244,7 +270,10 @@ export function update(home, only, manifest = readManifest()) {
     const skill = entry.skillName ? { name: entry.skillName, as: name } : name;
     bySource.set(src, [...(bySource.get(src) ?? []), skill]);
   }
-  for (const [src, entries] of bySource) installSelection(src, entries, install);
+  for (const [src, entries] of bySource) {
+    installSelection(src, entries, install);
+    applyGuides(home, REPO, manifest, lock, entries.map(localName));
+  }
   if (only.length) return;
   for (const [dest, spec] of Object.entries(manifest.files ?? {})) fetchDir(spec, resolvePath(home, REPO, dest));
 }
