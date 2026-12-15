@@ -26,7 +26,7 @@
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
 | `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 8 个、storyforge |
-| `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-creator、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
+| `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-forge、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
 | `external` | 本机已有的外部技能，缺失时提示安装方法 | 各自维护 | colab-operator、ego-browser、gemini-frontend-design、stitch、wayne-herdr-mods |
 
 ```bash
@@ -37,7 +37,9 @@ node $W sync --prune --yes   # 移除清单外的软链，将清单外的实体�
 node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 ```
 
-换机器时，把仓库克隆到 `~/Desktop/Projects/sides/wayne-skills`，运行 `sync`。共享的 `skill-creator` 来自 `anthropics/skills`，位于 `~/.agents/skills/skill-creator`。这个目录丢失时，运行 `sync` 就能补回。Codex 自带的同名技能位于 `~/.codex/skills/.system/`，由 Codex 管理。
+换机器时，把仓库克隆到 `~/Desktop/Projects/sides/wayne-skills`，运行 `sync`。
+
+共享版使用 `skill-forge`，Codex 内置版保留 `skill-creator`。清单中的 `{ "name": "skill-creator", "as": "skill-forge" }` 让安装器从 `anthropics/skills` 按原名拉取，安装到 `~/.agents/skills/skill-forge`。缺失时运行 `sync` 补回，单独更新用 `node "$W" update skill-forge`。
 
 增删全局 skill 时，先改 `global/skills.json`，运行 `sync --prune` 查看清单外的技能。其他工具安装的技能也会出现在这里。只有列出的技能全部都要移除时才加 `--yes`，要长期保留的外部技能可登记到 `external`。
 

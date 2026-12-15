@@ -79,7 +79,24 @@ function skillsCli(args) {
 }
 
 /** Copy skills from a remote source into ~/.agents/skills. `-a codex` writes only that copy; we link agents ourselves. */
-const install = (source, names) => skillsCli(['add', source, ...names.flatMap((n) => ['-s', n]), '-g', '-y', '-a', 'codex']);
+function install(source, names, alias) {
+  const select = names.flatMap((name) => ['-s', name]);
+  if (alias) select.push('--rename', alias);
+  skillsCli(['add', source, ...select, '-g', '-y', '-a', 'codex']);
+}
+
+const localName = (entry) => (typeof entry === 'string' ? entry : entry.as);
+const remoteNames = (manifest) => Object.values(manifest.remote ?? {}).flat().map(localName);
+
+// The skills CLI accepts --rename for a single selection only.
+function installSelection(source, entries, installRemote) {
+  const batch = [];
+  for (const entry of entries) {
+    if (typeof entry === 'string') batch.push(entry);
+    else installRemote(source, [entry.name], entry.as);
+  }
+  if (batch.length) installRemote(source, batch);
+}
 
 /** Replace `dest` with the folder `owner/repo/path` from the repo's default branch (sparse, shallow clone). */
 export function fetchDir(spec, dest) {
@@ -111,7 +128,7 @@ const readLock = (home) => (existsSync(lockPath(home)) ? JSON.parse(readFileSync
 const resolvePath = (home, repo, p) => (p.startsWith('~/') ? join(home, p.slice(2)) : isAbsolute(p) ? p : join(repo, p));
 
 const wantedNames = (manifest) =>
-  new Set([...Object.keys(manifest.links ?? {}), ...Object.values(manifest.remote ?? {}).flat(), ...Object.keys(manifest.external ?? {})]);
+  new Set([...Object.keys(manifest.links ?? {}), ...remoteNames(manifest), ...Object.keys(manifest.external ?? {})]);
 
 /** Skills in ~/.agents/skills that the manifest does not list: what `--prune` would remove. */
 export function strays(home, manifest) {
@@ -141,7 +158,6 @@ export function sync(home, manifest, { repo = REPO, prune = false, now = new Dat
   const links = manifest.links ?? {};
   const remote = manifest.remote ?? {};
   const external = manifest.external ?? {};
-  const remoteNames = Object.values(remote).flat();
   const wanted = wantedNames(manifest);
 
   for (const [name, p] of Object.entries(links)) {
@@ -159,11 +175,11 @@ export function sync(home, manifest, { repo = REPO, prune = false, now = new Dat
     log.push(`${name} -> ${target}`);
   }
 
-  for (const [source, names] of Object.entries(remote)) {
-    const missing = names.filter((n) => !lstat(join(root, n)));
+  for (const [source, entries] of Object.entries(remote)) {
+    const missing = entries.filter((entry) => !lstat(join(root, localName(entry))));
     if (!missing.length) continue;
-    installRemote(source, missing);
-    log.push(`装好 ${missing.join(', ')}（${source}）`);
+    installSelection(source, missing, installRemote);
+    log.push(`装好 ${missing.map(localName).join(', ')}（${source}）`);
   }
 
   for (const [name, how] of Object.entries(external)) if (!lstat(join(root, name))) log.push(`缺 ${name}：跑 ${how}`);
@@ -196,7 +212,8 @@ export function sync(home, manifest, { repo = REPO, prune = false, now = new Dat
   // The lock only tracks remote copies: `update` reads it, and a linked or external skill must not be re-copied.
   const lock = readLock(home);
   if (lock) {
-    const keep = (name) => (prune ? remoteNames.includes(name) : !(name in links) && !(name in external));
+    const managed = new Set(remoteNames(manifest));
+    const keep = (name) => (prune ? managed.has(name) : !(name in links) && !(name in external));
     const before = Object.keys(lock.skills).length;
     lock.skills = Object.fromEntries(Object.entries(lock.skills).filter(([name]) => keep(name)));
     const dropped = before - Object.keys(lock.skills).length;
@@ -224,9 +241,10 @@ export function update(home, only, manifest = readManifest()) {
     const st = lstat(join(home, '.agents', 'skills', name));
     if (!st || st.isSymbolicLink()) continue;
     const src = sourceOf(entry);
-    bySource.set(src, [...(bySource.get(src) ?? []), name]);
+    const skill = entry.skillName ? { name: entry.skillName, as: name } : name;
+    bySource.set(src, [...(bySource.get(src) ?? []), skill]);
   }
-  for (const [src, names] of bySource) install(src, names);
+  for (const [src, entries] of bySource) installSelection(src, entries, install);
   if (only.length) return;
   for (const [dest, spec] of Object.entries(manifest.files ?? {})) fetchDir(spec, resolvePath(home, REPO, dest));
 }

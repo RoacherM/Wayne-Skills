@@ -42,6 +42,10 @@ const skill = (dir, text = 'x') => {
   writeFileSync(join(dir, 'SKILL.md'), text);
 };
 
+const fakeInstaller = (home) => (source, names, alias) => {
+  for (const name of names) skill(join(home, '.agents/skills', alias ?? name), source);
+};
+
 test('sync replaces a copy with a link to the repo, moves the copy to backup, and links Claude Code', () => {
   const home = fresh();
   const repo = fresh();
@@ -83,20 +87,27 @@ test('sync --prune removes what the manifest does not list, keeps dotfiles, and 
   assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(home, '.agents/.skill-lock.json'), 'utf8')).skills), ['keep']);
 });
 
+test('ordinary sync keeps remote aliases and unrelated lock entries, dropping only linked and external ones', () => {
+  const home = fresh();
+  const lock = join(home, '.agents/.skill-lock.json');
+  const alias = { source: 'anthropics/skills', skillName: 'skill-creator' };
+  const keep = { 'skill-forge': alias, 'other-tool': { source: 'other/repo' } };
+  for (const name of Object.keys(keep)) skill(join(home, '.agents/skills', name));
+  writeFileSync(lock, JSON.stringify({ version: 3, skills: { ...keep, deslop: {}, stitch: {} } }));
+  sync(home, readManifest(), { installRemote: fakeInstaller(home) });
+  assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, keep);
+});
+
 test('the repo manifest only links skills that exist in the repo', () => {
   for (const p of Object.values(readManifest().links)) {
     if (!p.startsWith('~/')) assert.ok(existsSync(join(REPO, p, 'SKILL.md')), p);
   }
 });
 
-const fakeInstaller = (home) => (source, names) => {
-  for (const name of names) skill(join(home, '.agents/skills', name), source);
-};
-
-test('sync repairs dangling skill-creator links from the shared source and preserves the Codex built-in', () => {
+test('sync repairs skill-forge links and leaves skill-creator to the Codex built-in', () => {
   const home = fresh();
-  const name = 'skill-creator';
-  const builtin = join(home, '.codex/skills/.system', name);
+  const name = 'skill-forge';
+  const builtin = join(home, '.codex/skills/.system/skill-creator');
   const shared = join(home, '.agents/skills', name);
   skill(builtin, 'Codex');
   for (const agent of LINKED_AGENTS) {
@@ -104,12 +115,50 @@ test('sync repairs dangling skill-creator links from the shared source and prese
     linkSkill(home, agent, name);
     assert.ok(!existsSync(join(home, agent.skills, name, 'SKILL.md')));
   }
-  sync(home, readManifest(), { installRemote: fakeInstaller(home) });
+  const manifest = readManifest();
+  const install = fakeInstaller(home);
+  const installRemote = (source, names, alias) => {
+    if (source === 'anthropics/skills') {
+      assert.deepEqual(names, ['skill-creator']);
+      assert.equal(alias, name);
+    }
+    install(source, names, alias);
+  };
+  sync(home, manifest, { installRemote });
+  assert.ok(!strays(home, manifest).includes(name));
+  const lock = join(home, '.agents/.skill-lock.json');
+  const entry = { source: 'anthropics/skills', skillName: 'skill-creator' };
+  writeFileSync(lock, JSON.stringify({ version: 3, skills: { [name]: entry, 'skill-creator': {} } }));
+  sync(home, manifest, { prune: true, installRemote: () => assert.fail('already installed') });
+  assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, { [name]: entry });
   assert.equal(readFileSync(join(shared, 'SKILL.md'), 'utf8'), 'anthropics/skills');
+  assert.ok(!readdirSync(join(home, '.agents/skills')).includes('skill-creator'));
   for (const agent of LINKED_AGENTS) {
     assert.equal(readFileSync(join(home, agent.skills, name, 'SKILL.md'), 'utf8'), 'anthropics/skills');
+    assert.ok(!readdirSync(join(home, agent.skills)).includes('skill-creator'));
   }
   assert.equal(readFileSync(join(builtin, 'SKILL.md'), 'utf8'), 'Codex');
+});
+
+test('update selects by local name and keeps renamed skills separate from ordinary batches', () => {
+  const home = fresh();
+  const source = { sourceType: 'github', source: 'anthropics/skills' };
+  const skills = { 'skill-forge': { ...source, skillName: 'skill-creator' }, alpha: source, beta: source };
+  for (const name of Object.keys(skills)) skill(join(home, '.agents/skills', name));
+  writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
+  writeFileSync(join(home, 'npx'), '#!/bin/sh\necho "$*"\n', { mode: 0o755 });
+  const update = (...names) => {
+    const result = spawnSync(process.execPath, [join(REPO, 'bin/wayne-skills.js'), 'update', ...names], {
+      env: { ...process.env, HOME: home, PATH: home },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().split('\n').filter(Boolean).sort();
+  };
+  const renamed = '-y --no-audit skills add anthropics/skills -s skill-creator --rename skill-forge -g -y -a codex';
+  assert.deepEqual(update('skill-forge'), [renamed]);
+  assert.deepEqual(update('skill-creator'), []);
+  assert.deepEqual(update(), ['-y --no-audit skills add anthropics/skills -s alpha -s beta -g -y -a codex', renamed]);
 });
 
 test('sync keeps external design tools and leaves both retired UI skills out of global discovery', () => {

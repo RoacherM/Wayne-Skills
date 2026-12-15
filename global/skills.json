@@ -11,7 +11,7 @@
     "storyforge": "~/Desktop/Projects/formless/storyforge/skills/storyforge"
   },
   "remote": {
-    "anthropics/skills": ["skill-creator"],
+    "anthropics/skills": [{ "name": "skill-creator", "as": "skill-forge" }],
     "666ghj/auday-skill": ["auday"],
     "longbridge/nsh": ["nsh", "nsh-design-guides"],
     "https://open.feishu.cn/lark-cli/skills/regular": ["lark-doc", "lark-shared"],
