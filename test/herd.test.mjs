@@ -477,16 +477,16 @@ esac
     };
     const sent = () => readFileSync(join(dir, 'sends'), 'utf8').trim().split('\n');
     const view = state => routes(board.join('\n'), state).map(m => [m.kind, m.targets]);
-    assert.deepEqual(view({})[1], ['交接', [['busy', 'posted'], ['gone', 'posted']]]);
+    assert.deepEqual(view({})[1], ['ready', [['busy', 'posted'], ['gone', 'posted']]]);
     const first = tick();
     assert.equal(first.cursor, 0);
     assert.deepEqual(view(first), [
-      ['交付', [['coordinator', 'notify']]],
-      ['交接', [['busy', 'working'], ['gone', 'blocked']]],
-      ['打回', [['uncertain', 'unknown']]],
-      ['派工', [['main', 'denied'], ['shell', 'denied'], ['plain', 'denied']]],
-      ['交接', [['ready', 'ok'], ['typo', 'missing']]],
-      ['派工', [['boot', 'starting']]],
+      ['done', [['coordinator', 'notify']]],
+      ['ready', [['busy', 'working'], ['gone', 'blocked']]],
+      ['rework', [['uncertain', 'unknown']]],
+      ['start', [['main', 'denied'], ['shell', 'denied'], ['plain', 'denied']]],
+      ['ready', [['ready', 'ok'], ['typo', 'missing']]],
+      ['start', [['boot', 'starting']]],
     ]);
     assert.deepEqual(sent(), ['boot', 'ready', 'uncertain']);
     const alerts = readFileSync(join(dir, 'alerts.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line));
@@ -494,7 +494,7 @@ esac
     writeFileSync(join(dir, 'resolved'), '');
     const second = tick();
     assert.equal(second.cursor, 6);
-    assert.deepEqual(view(second)[1], ['交接', [['busy', 'ok'], ['gone', 'finished']]]);
+    assert.deepEqual(view(second)[1], ['ready', [['busy', 'ok'], ['gone', 'finished']]]);
     assert.equal(tick().cursor, 6);
     assert.deepEqual(sent(), ['boot', 'ready', 'uncertain', 'boot', 'busy']);
     const log = readFileSync(join(dir, 'watch.log'), 'utf8');
@@ -512,6 +512,13 @@ describe('Herd 通信', () => {
   const members = { replay: { task: '统一回放器' }, audio: {}, video: {} };
   const post = (seq, agent, text) => JSON.stringify({ seq, agent, text });
 
+  it('keeps graph labels in English without changing existing task titles', () => {
+    const roster = { ...members, audio: { task: 'Audio samples' }, video: { machine: 'cpu2' } };
+    const graph = topology(roster, '', {});
+    assert.deepEqual(graph.nodes.map(node => node.role), ['Coordinator', 'Worker', 'Audio samples', 'cpu2']);
+    assert.equal(roster.replay.task, '统一回放器');
+  });
+
   it('counts each addressed direction once per post, including multicast and legacy receipts', () => {
     const handoff = post(4, 'replay', '@audio @video @audio [ready] 样例来自 @coordinator');
     const board = [
@@ -522,7 +529,6 @@ describe('Herd 通信', () => {
     const state = { notified: { '3:replay': 1, '4:audio': 'ok' } };
     const graph = topology({ ...members, idle: {} }, board, state);
     assert.deepEqual(graph.nodes.map(n => n.name), ['coordinator', 'replay', 'audio', 'video', 'idle']);
-    assert.equal(graph.nodes[1].role, '统一回放器');
     assert.deepEqual(graph.links.map(l => [l.from, l.to, l.count, l.latest]), [
       ['coordinator', 'replay', 1, false], ['audio', 'replay', 2, false],
       ['replay', 'audio', 1, true], ['replay', 'video', 1, true],
@@ -530,7 +536,7 @@ describe('Herd 通信', () => {
     assert.throws(() => topology(members, board + '\n{', state), SyntaxError);
     assert.throws(() => topology(members, board + '\n' + post(4, 'replay', '@video [ready] 新样例'), state), /#4/);
     for (const invalid of [post(0, 'audio', '序号'), post(2, null, '发送者'), post(3, 'audio', null)]) {
-      assert.throws(() => topology(members, handoff + '\n' + invalid, state), /board.jsonl 第 2 条/);
+      assert.throws(() => topology(members, handoff + '\n' + invalid, state), /board\.jsonl on line 2/);
     }
   });
 

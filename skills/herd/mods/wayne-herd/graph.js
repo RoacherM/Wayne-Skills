@@ -8,7 +8,7 @@ import { h_flex, v_flex } from 'gpui-base';
 
 /** @param {string} name */
 function who(name) {
-  return name === 'coordinator' ? '主会话' : name;
+  return name === 'coordinator' ? 'Main Session' : name;
 }
 
 /** @param {PathBuilder} path @param {Color} color */
@@ -29,7 +29,7 @@ function arrow(tip, control, color) {
 /** @param {Layout['links'][number]} link @param {Palette} t */
 function label({ id, from, to, count, badge, latest }, t) {
   const width = Math.max(26, String(count).length * 8 + 14);
-  const description = `${who(from)} → ${who(to)} · ${count} 条`;
+  const description = `${who(from)} → ${who(to)} · ${count} ${count === 1 ? 'message' : 'messages'}`;
   return h_flex().id(id).absolute().left(badge.x - width / 2).top(badge.y - 13).w(width).h(26)
     .rounded(13).justify_center().items_center().border_1().border_color(latest ? t.ansi6 : t.input)
     .bg(latest ? t.ansi6 : t.popover).text_color(latest ? t.surface : t.foreground).text_size(12).font_semibold()

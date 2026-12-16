@@ -1,13 +1,13 @@
 {
   "place": "none",
-  "title": "Herd 通信拓扑图",
+  "title": "Herd Communication Graph",
   "overlay": { "kind": "dialog", "width": 800, "height": 500 },
   "palette": [
     {
-      "title": "Herd: 通信拓扑图",
+      "title": "Herd: Communication Graph",
       "command": "mod.open",
       "args": { "name": "wayne-herd" },
-      "words": "herd routes graph topology agents 协作 路由 通信 拓扑"
+      "words": "herd routes graph topology agents communication"
     }
   ]
 }

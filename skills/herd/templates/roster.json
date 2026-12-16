@@ -3,8 +3,8 @@
   "coordinator": { "mode": "notify" },
   "stall_minutes": 15,
   "members": {
-    "replay": { "task": "统一回放器", "cwd": "/path/to/replay", "argv": ["paco"] },
-    "audio": { "task": "音频样例", "cwd": "/path/to/audio", "argv": ["claude"] },
-    "video": { "task": "视频样例", "cwd": "/path/to/video", "argv": ["paco"] }
+    "replay": { "task": "Replay engine", "cwd": "/path/to/replay", "argv": ["paco"] },
+    "audio": { "task": "Audio samples", "cwd": "/path/to/audio", "argv": ["claude"] },
+    "video": { "task": "Video samples", "cwd": "/path/to/video", "argv": ["paco"] }
   }
 }

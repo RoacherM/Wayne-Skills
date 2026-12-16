@@ -8,9 +8,12 @@ import { routes } from './routes.js';
  */
 export function topology(members, board, state) {
   const names = new Set(['coordinator', ...Object.keys(members)]);
-  const nodes = [...names].map(name => ({
-    name, role: name === 'coordinator' ? '协调与验收' : members[name].task ?? members[name].machine ?? 'Worker',
-  }));
+  const nodes = [...names].map(name => {
+    if (name === 'coordinator') return { name, role: 'Coordinator' };
+    const { task, machine } = members[name];
+    const role = [task, machine].find(label => label && /^[ -~]+$/.test(label));
+    return { name, role: role ?? 'Worker' };
+  });
   /** @type {Map<string, {id: string, from: string, to: string, count: number, seq: number}>} */
   const edges = new Map();
   /** @type {number} */

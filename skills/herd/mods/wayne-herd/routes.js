@@ -1,6 +1,4 @@
 /** @typedef {Record<string, unknown> & {last_seq?: number}} WatchState */
-/** @type {Record<string, string>} */
-const TAGS = { start: '派工', ready: '交接', blocked: '求助', rework: '打回', done: '交付' };
 
 /** @param {string} address @param {string[]} argv @param {Set<string>} here */
 function workerProject(address, argv, here) {
@@ -46,11 +44,11 @@ function receipts(state) {
 function post(line, index) {
   const { seq, agent, time, text } = JSON.parse(line);
   if (!Number.isSafeInteger(seq) || seq < 1 || typeof text !== 'string' || typeof agent !== 'string') {
-    throw new Error(`board.jsonl 第 ${index + 1} 条格式有误`);
+    throw new Error(`Invalid post in board.jsonl on line ${index + 1}`);
   }
   const header = /^\s*((?:@[\w-]+\s+)+)\[(start|ready|blocked|rework|done)\]\s*/i.exec(text);
-  if (!header) return { seq, agent, time, text, kind: '消息', body: text, names: [] };
-  const kind = TAGS[header[2].toLowerCase()];
+  if (!header) return { seq, agent, time, text, kind: 'message', body: text, names: [] };
+  const kind = header[2].toLowerCase();
   const names = header[1].trim().toLowerCase().split(/\s+/).map(token => token.slice(1));
   return { seq, agent, time, text, kind, body: text.slice(header[0].length), names };
 }
@@ -66,7 +64,7 @@ export function routes(board, state) {
     const { seq } = message;
     const existing = messages.get(seq);
     if (existing && (existing.agent !== message.agent || existing.text !== message.text)) {
-      throw new Error(`board.jsonl 消息 #${seq} 冲突`);
+      throw new Error(`Conflicting posts for #${seq} in board.jsonl`);
     }
     // Only free-form legacy posts need receipts to identify their recipients.
     const records = delivered.get(String(seq));

@@ -14,7 +14,7 @@ description: >
 
 ## 只看当前页的通信拓扑
 
-用户只想看谁在和谁通信时，按 `herdr` 确认在本机 Herdr.app 内。已安装[拓扑图 Mod](mods/wayne-herd/) 时先看 `herdr-app status` 的 `overlays`，没有 `wayne-herd` 才运行 `herdr-app do mod.open --name wayne-herd`，再核对状态。重复执行会关图。未安装时给出[安装说明](../../README.md#在-herdrapp-查看-herd-通信)，不擅自安装。
+用户只想看谁在和谁通信时，按 `herdr` 确认在本机 Herdr.app 内。已安装 [Herd: Communication Graph](mods/wayne-herd/) 时先看 `herdr-app status` 的 `overlays`，没有 `wayne-herd` 才运行 `herdr-app do mod.open --name wayne-herd`，再核对状态。重复执行会关图。未安装时给出[安装说明](../../README.md#在-herdrapp-查看-herd-通信)，不擅自安装。
 
 图自动跟随当前页 `herd-layout` 绑定的唯一公告板。没有匹配的团队就停在空态，不选目录、切页或新建团队。箭头指向收件人，数字按方向累计，最新一条定向消息的连线高亮。图不显示正文，连线不代表已读。
 
@@ -40,7 +40,7 @@ P="$HOME/herd/replay-demo"
 
 在 `$P` 填一份共享的 [BRIEF.md 中文模板](templates/BRIEF.zh-CN.md) 或 [英文模板](templates/BRIEF.md)，再填 [roster.json](templates/roster.json)。有截止时间时写本地时间和 `deadline_utc`（ISO 8601，带 `Z`）。
 
-- `members` 按从上到下的顺序填写。名字用小写英文、数字、连字符或下划线，首字符为字母或数字。`task` 是短标题，`cwd` 是已有工作区的绝对路径，`argv` 只写交互 CLI 和参数。**任务只发在板上一次**，不塞进启动参数。
+- `members` 按从上到下的顺序填写。名字用小写英文、数字、连字符或下划线，首字符为字母或数字。`task` 用简短英文，供拓扑图显示。`cwd` 是已有工作区的绝对路径，`argv` 只写交互 CLI 和参数。**任务只发在板上一次**，不塞进启动参数。
 - `coordinator.mode` 留 `notify`。不要预填 `pane`、`agent` 或 `terminal`，脚本会绑定实际 ID。检查预览里的程序、参数、目录和各自职责再应用。
 
 ```sh

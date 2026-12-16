@@ -13,12 +13,12 @@ async function refresh(source) {
     const [roster, board, state] = await Promise.all(['roster.json', 'board.jsonl', 'watch.state.json']
       .map(file => readTextFile(`${source.folder}/${file}`)));
     const members = JSON.parse(roster)?.members;
-    if (!members || typeof members !== 'object' || Array.isArray(members)) throw new Error('roster.json 缺少 members');
+    if (!members || typeof members !== 'object' || Array.isArray(members)) throw new Error('Invalid members in roster.json');
     source.graph = topology(members, board ?? '', JSON.parse(state ?? '{}'));
     source.error = null;
   } catch {
     // The watcher can fire halfway through an append. Keep the last complete graph until the next write.
-    source.error = source.graph ? '读取失败，暂时显示上次的拓扑图' : '暂时读不到通信数据';
+    source.error = source.graph ? 'Update failed. Showing the last graph.' : 'Could not load the graph.';
   }
 }
 
@@ -46,7 +46,7 @@ export default class Herd extends View {
         } while ((await source.watch).length && this.source === source);
       } catch {
         if (this.source !== source) return;
-        source.error = '拓扑图已停止更新';
+        source.error = 'Live updates stopped.';
         cx.notify();
       }
     });
@@ -71,11 +71,11 @@ export default class Herd extends View {
         .child(graphView(layout(graph, this.width, this.height), t)));
       if (error) root.child(div().absolute().top(12).left(16).right(48).truncate().text_color(t.blocked).child(error));
     } else {
-      const message = error ?? (folder ? '正在读取…' : '当前页没有可显示的 Herd 团队');
+      const message = error ?? (folder ? 'Loading graph…' : 'No Herd team in this tab.');
       root.child(v_flex().flex_1().items_center().justify_center().child(message));
     }
     return root.child(h_flex().id('close').absolute().right(10).top(10).size(26).rounded(6).justify_center().items_center()
-      .cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label('关闭拓扑图')
+      .cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)).accessibility_label('Close graph')
       .on_click(() => closeOverlay(props().overlay)).text_size(17).child('×'));
   }
 }
