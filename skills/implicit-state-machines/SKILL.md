@@ -1,6 +1,14 @@
 ---
 name: implicit-state-machines
-description: 找出应用里所有隐式状态机，选同时提升 UX、DX、AX 且不破坏现有功能的方案。用户要检查人机交互逻辑、交互流程、加载/出错/断线/重连等状态，或说「隐式状态机」「implicit state machines」时使用。
+description: 按指定流程检查隐式状态机，找出卡住、重复执行或丢数据的路径。用户要审查或修复交互逻辑、加载、取消、出错、断线重连等状态，或说「隐式状态机」「implicit state machines」时使用。
 ---
 
-Find all of the implicit state machines in my app. Make the best decision that will elevate all three: the user experience (UX), developer experience (DX), and agent experience (AX) always, without breaking anything.
+# 隐式状态机
+
+只追踪请求涉及的流程和会改变它的相邻操作。只要求审查时，给出发现和建议，不改代码。
+
+1. 从用户入口走到完成或退出。对照界面和代码写清「当前状态 → 触发条件 → 下一状态 → 用户能看到的结果」。注意控件是否可用、数据是否保留、请求实际发了几次。
+2. 在状态切换途中试一次能推翻正常假设的操作，例如取消后旧请求才返回。每个问题给出起点、复现步骤、预期、实际结果和证据；只从代码推断的标为待验证。
+3. 推荐能让用户恢复操作、开发者看清状态归属、Agent 能判定成功或失败的最小改法。说明对已有行为的影响。要求修复时，先复现，再用相同输入复跑正常路径和失败后的恢复路径，列出未覆盖项及原因。
+
+例如：编辑草稿时断网，点击发送后重连。检查失败时草稿还在、用户能看出是否需要重试，恢复后收件方只收到一份。只看「已连接」提示不能判定通过。

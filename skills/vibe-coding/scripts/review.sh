@@ -13,6 +13,7 @@
 #   stop     <id>                                    terminate running review processes for <id>
 set -euo pipefail
 
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd -P)
 ROOT=$(cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" && pwd -P)
 cd "$ROOT"
 
@@ -674,9 +675,11 @@ cmd_precheck() {
     return 1
   fi
 
-  if ! ( cd "$abs_dir/repo" && bash -eo pipefail -c "$CFG_PRECHECK" ) >>"$log" 2>&1; then
-    echo "review.sh: precheck command failed ($CFG_PRECHECK); tail of $log:" >&2
-    tail -n 30 "$log" >&2
+  if ! ( cd "$abs_dir/repo" && bash -eo pipefail -c "$CFG_PRECHECK" ) 2>&1 | {
+    if [[ -n ${HC_TERMINAL_ID:-} ]]; then tee -a "$log" >&2; else cat >>"$log"; fi
+  }; then
+    echo "review.sh: precheck command failed; see $log" >&2
+    if [[ -z ${HC_TERMINAL_ID:-} ]]; then tail -n 30 "$log" >&2; fi
     return 1
   fi
 
@@ -697,6 +700,29 @@ cmd_precheck() {
   echo "$log"
 }
 
+launch_reviewers() {
+  local dir=$1 key model prompt cmd=() visible=()
+  shift
+  while (( $# )); do
+    key=$1 model=$2 prompt=$3
+    shift 3
+    cmd=("$AGY" --model "$model" --dangerously-skip-permissions --disable-slash-commands --print-timeout "${REVIEW_TIMEOUT:-1800}s" -p "$prompt")
+    if [[ ${REVIEW_DRY:-0} == "1" ]]; then
+      printf '%q ' "${cmd[@]}"
+      echo
+    elif [[ -n ${HC_TERMINAL_ID:-} ]]; then
+      visible+=("$key" "${cmd[@]}")
+    else
+      nohup "${cmd[@]}" >"$dir/run-$key.out" 2>"$dir/run-$key.err" </dev/null &
+      echo $! >"$dir/pid-$key"
+    fi
+  done
+  if (( ${#visible[@]} )); then
+    python3 -B "$SCRIPT_DIR/../../herd/bin/herd_review.py" launch "$dir" "$((${#cmd[@]} + 1))" "${visible[@]}" || return $?
+  fi
+  cat "$dir/model.txt"
+}
+
 cmd_start() {
   load_cfg || return $?
   local id=${1:?usage: start <id> [head] [focus]}
@@ -704,7 +730,7 @@ cmd_start() {
   local focus=${3:-}
   local dir="$CFG_REVIEW_DIR/$id"
   local abs_dir="$ROOT/$dir"
-  local unit slot key peer model timeout_sec diff_target prompt s_patch
+  local unit slot key peer model diff_target prompt s_patch jobs=()
 
   require_prechecked "$dir" "$head" || return $?
   [[ -f $abs_dir/diff.patch ]] || { echo "review.sh: $dir/diff.patch not found (run precheck first)" >&2; return 1; }
@@ -730,7 +756,6 @@ cmd_start() {
   rm -f "$dir/verified.sha" "$dir/review.md"
   printf '%s\n' "${CFG_SLOTS[@]}" >"$dir/slots.txt"
   : >"$dir/model.txt"
-  timeout_sec=${REVIEW_TIMEOUT:-1800}
 
   while IFS= read -r unit; do
     for slot in "${CFG_SLOTS[@]}"; do
@@ -745,18 +770,11 @@ cmd_start() {
         diff_target="$abs_dir/shards/$unit.patch (subsystem shard '$unit' listed in $abs_dir/shards/$unit.files; use $abs_dir/repo only for read-only cross-file context)"
       fi
       prompt="You are independent blind reviewer [$key] ($model). Read $abs_dir/pack.md and review $diff_target, consulting $abs_dir/repo/AGENTS.md (if present), $abs_dir/precheck.log, and only the changed files or direct callers/callees in $abs_dir/repo needed to verify concrete defects. Rules: (1) Do NOT modify live repository files; write only inside $abs_dir. (2) Do NOT re-run the full test suite; precheck already passed — run only minimal reproduction probes for blocking findings. (3) Do NOT read any *$peer* files in $abs_dir (blind review). (4) Write your final report directly to $abs_dir/review-$key.md (no separate scratch/notes file, no filler prose). (5) Blocking (P0/P1) covers ONLY five classes: violates core principles, loses data, leaks credentials, widens permission/sandbox boundary, or causes a reproducible crash/test failure (with minimal repro). P2/P3 are non-blocking (one line each, logged to $CFG_ISSUE_FILE). Line 1 of $abs_dir/review-$key.md MUST be literally '可接受' (when P0=0 and P1=0) or '不可接受' (when any P0 or P1 exists), and Line 2 MUST be literally 'COUNTS: P0=<n> P1=<n> P2=<n> P3=<n>'."
-      local cmd=("$AGY" --model "$model" --dangerously-skip-permissions --disable-slash-commands --print-timeout "${timeout_sec}s" -p "$prompt")
-      if [[ ${REVIEW_DRY:-0} == "1" ]]; then
-        printf '%q ' "${cmd[@]}"
-        echo
-        continue
-      fi
-      nohup "${cmd[@]}" >"$dir/run-$key.out" 2>"$dir/run-$key.err" </dev/null &
-      echo $! >"$dir/pid-$key"
+      jobs+=("$key" "$model" "$prompt")
     done
   done < <(active_units "$dir")
 
-  cat "$dir/model.txt"
+  launch_reviewers "$abs_dir" "${jobs[@]}"
 }
 
 cmd_confirm() {
@@ -768,7 +786,7 @@ cmd_confirm() {
   local focus=${5:-}
   local dir="$CFG_REVIEW_DIR/$id"
   local abs_dir="$ROOT/$dir"
-  local model fix_base_sha head_sha timeout_sec prompt err_file
+  local model fix_base_sha head_sha prompt err_file
 
   model=$(model_for_slot "$slot") || return $?
   require_prechecked "$dir" "$head" || return $?
@@ -792,19 +810,9 @@ cmd_confirm() {
   printf '%s\n' "$slot" >"$dir/slots.txt"
   printf '%s=%s\n' "$slot" "$model" >"$dir/model.txt"
   write_pack_file "$abs_dir" "confirm" "$focus"
-  timeout_sec=${REVIEW_TIMEOUT:-1800}
 
   prompt="You are post-fix confirmation reviewer [$slot] ($model) under unified rule 7. Read $abs_dir/pack.md, the fix diff $abs_dir/fix.patch, and ONLY the touched files listed in $abs_dir/touched-files.txt inside $abs_dir/repo (plus $abs_dir/precheck.log). Confirm ONLY two things: (1) whether the prior blocking findings are fixed, and (2) whether the fix broke adjacent code in those touched files. Do NOT re-review other files from Round 1, and do NOT re-run the full test suite. Write your final report directly to $abs_dir/review-$slot.md (no separate scratch/notes file). Line 1 MUST be literally '可接受' (when P0=0 and P1=0) or '不可接受' (when any P0 or P1 remains), and Line 2 MUST be literally 'COUNTS: P0=<n> P1=<n> P2=<n> P3=<n>'."
-  local cmd=("$AGY" --model "$model" --dangerously-skip-permissions --disable-slash-commands --print-timeout "${timeout_sec}s" -p "$prompt")
-  if [[ ${REVIEW_DRY:-0} == "1" ]]; then
-    printf '%q ' "${cmd[@]}"
-    echo
-    cat "$dir/model.txt"
-    return 0
-  fi
-  nohup "${cmd[@]}" >"$dir/run-$slot.out" 2>"$dir/run-$slot.err" </dev/null &
-  echo $! >"$dir/pid-$slot"
-  cat "$dir/model.txt"
+  launch_reviewers "$abs_dir" "$slot" "$model" "$prompt"
 }
 
 write_combined_summary() {

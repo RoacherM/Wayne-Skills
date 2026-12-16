@@ -547,59 +547,7 @@ describe('Herdr.app: same-tab layout and foreground Terminal', () => {
     const env = { PATH: `${dir}:${process.env.PATH}`, HC_TERMINAL_ID: 't1', HERD_ROOT: dir, HERD_RUN_DIR: dir };
     const state = join(dir, 'app.json');
     writeFileSync(state, JSON.stringify({ ids: ['t1'], focus: 'p1', launches: {}, sends: [] }));
-    const client = `#!/usr/bin/env python3
-import json, os, sys
-from pathlib import Path
-file = Path(os.environ['HERD_ROOT']) / 'app.json'
-s = json.loads(file.read_text())
-cmd, *args = sys.argv[1:]
-ids = s['ids']
-def pane(t): return 'p' + t[1:]
-if cmd == 'ls':
-    out = {'spaces': [{'tabs': [{'id': 'tab', 'terminals': [{'terminal': t, 'pane': pane(t)} for t in ids]}]}]}
-elif cmd == 'status':
-    out = {'tab': os.getenv('ACTIVE', 'tab'), 'focused_pane': s['focus']}
-elif cmd == 'connect':
-    blocks = [{'id': pane(t), 'type': 'block', 'content': {'terminal': t},
-               'size': {'weight': s.get('weights', {}).get(pane(t), 0.5)}} for t in ids]
-    if len(blocks) > 2: blocks[1:] = [{'type': 'column', 'children': blocks[1:]}]
-    tab = {'id': 'tab', 'root': {'type': 'row', 'children': blocks}}
-    out = {'id': 1, 'result': {'value': {'spaces': [{'tabs': [tab]}]}}}
-elif cmd == 'do':
-    action, params = args[0], json.loads(args[1]); out = {}
-    if action == 'pane.split':
-        assert params['pane'] == pane(ids[-1])
-        assert params['direction'] == ('right' if len(ids) == 1 else 'down')
-        t = 't' + str(len(ids) + 1); ids.append(t)
-        s['focus'] = pane(t); s['launches'][t] = params['argv']
-        out = {'pane': pane(t), 'terminal': t}
-    elif action == 'pane.swap':
-        assert params['pane'] == pane(ids[-1]) and params['target'] == pane(ids[-2])
-        ids[-1], ids[-2] = ids[-2], ids[-1]
-    elif action == 'layout.resize': s.setdefault('weights', {})[params['id']] = params['weight']
-    elif action == 'pane.focus': s['focus'] = params['pane']
-    else: assert action == 'pane.rename'
-    file.write_text(json.dumps(s))
-elif cmd == 'get':
-    t = args[-1]
-    out = {'address': t, 'state': 'live', 'pid': 8, 'argv': s['launches'][t], 'status': os.getenv('STATUS'),
-           'foreground': {'name': s.get('foreground', os.getenv('FG', 'zsh')), 'pid': int(os.getenv('FG_PID', 8)), 'cwd': os.getcwd()}}
-elif cmd == 'events':
-    assert args[-2:] == ['--terminal', 't2']
-    if 'NEXT_FG' in os.environ:
-        s['foreground'] = os.environ['NEXT_FG']; file.write_text(json.dumps(s))
-    out = {'method': 'event'}
-elif cmd == 'read':
-    out = {'text': os.getenv('SCREEN', '#9 ❯') if args[-2] == '0' else os.environ['HISTORY']}
-elif cmd == 'send':
-    assert 'HC_TERMINAL_ID' not in os.environ
-    s['sends'].append(args); file.write_text(json.dumps(s)); out = {}
-elif cmd == 'wait':
-    assert args[1:4] == ['t2', '--output', '#10 ❯']
-    out = {'reason': 'output'}
-else: raise ValueError(cmd)
-print(json.dumps(out))
-`;
+    const client = readFileSync(join(REPO_ROOT, 'test/fixtures/herdr.py'), 'utf8');
     writeExecutable(join(dir, 'herdr-app'), client);
     writeExecutable(join(dir, 'hc'), client);
     return {
@@ -702,6 +650,24 @@ print(json.dumps(out))
     post('@writer [rework] 再测一次。');
     assert.deepEqual(app().sends, view.sends);
     assert.equal(JSON.parse(readFileSync(join(dir, 'watch.state.json'), 'utf8')).failed['2:writer'], 'denied');
+  });
+
+  it('sends once if a reviewer exits during submission, but never if the Terminal leaves', t => {
+    const { dir, run, app } = desktop(t);
+    const writer = { task: '实现', cwd: dir, argv: ['node'] };
+    const reviewer = { ...writer, task: '评审' };
+    writeFileSync(join(dir, 'roster.json'), JSON.stringify({ members: { writer, reviewer } }));
+    const layout = run('herd-layout', [dir, '--apply']);
+    assert.equal(layout.status, 0, layout.stderr);
+    const wait = closing => run('herd-run', ['--', './review', 'wait', 'demo'], {
+      CLOSE_ON_READ: closing, HISTORY: '#9 ❯ ( ./review wait demo )\n退出码 0\n#10 ❯',
+    });
+    const result = wait('t4');
+    assert.equal(result.status, 0, result.stderr);
+    const missing = wait('t2');
+    assert.notEqual(missing.status, 0);
+    assert.match(missing.stderr, /Terminal 已变更/);
+    assert.deepEqual(app().sends, [['t2', '( ./review wait demo )']]);
   });
 
   it('keeps drafts intact, quotes arguments, and returns only this command’s output and exit code', t => {

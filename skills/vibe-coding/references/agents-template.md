@@ -17,6 +17,8 @@
 
 ## 2. 常用命令（开发迭代优先跑静态快检 + 单文件测试）
 
+下面以 Node.js 仓库为例。填写时换成本仓库实际使用的命令，核对 CI 中的全量测试入口。
+
 ```sh
 oxlint <changed-files>                        # JS/TS 毫秒级静态与坏味道检查（Python 用 ruff check，Shell 用 shellcheck）
 node --test test/<target>.test.mjs            # 单文件快检（迭代中途跑这个，不跑全量）

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -304,11 +304,14 @@ test('strays lists skills outside the manifest without touching them, and main s
   assert.ok(existsSync(join(home, '.agents/skills/other-tool/SKILL.md')));
 });
 
-test('global/link.sh copies AGENTS.md, MEMORY.md, and corrections/README.md and links Claude, Codex, Pi, Factory Droid, Grok, and Antigravity', () => {
+test('global/link.sh installs, refreshes and removes the same global instructions for all seven local clients', () => {
   const home = fresh();
   const linkSh = join(REPO, 'global/link.sh');
-  const res = spawnSync('bash', [linkSh], { encoding: 'utf8', env: { ...process.env, HOME: home } });
-  assert.equal(res.status, 0, res.stderr);
+  const link = (...args) => {
+    const res = spawnSync('bash', [linkSh, ...args], { encoding: 'utf8', env: { ...process.env, HOME: home } });
+    assert.equal(res.status, 0, res.stderr);
+  };
+  link();
   const dest = join(home, '.agents/AGENTS.md');
   const memDest = join(home, '.agents/MEMORY.md');
   assert.ok(existsSync(dest));
@@ -318,6 +321,7 @@ test('global/link.sh copies AGENTS.md, MEMORY.md, and corrections/README.md and 
   assert.ok(existsSync(join(home, '.agents/corrections/promoted')));
   writeFileSync(join(home, '.agents/corrections/inbox/keep.md'), 'pending');
   const targets = [
+    '.config/amp/AGENTS.md',
     '.claude/CLAUDE.md',
     '.codex/AGENTS.md',
     '.pi/agent/AGENTS.md',
@@ -328,12 +332,17 @@ test('global/link.sh copies AGENTS.md, MEMORY.md, and corrections/README.md and 
   for (const rel of targets) {
     assert.equal(readlinkSync(join(home, rel)), dest);
   }
-  const rm = spawnSync('bash', [linkSh, '--remove'], { encoding: 'utf8', env: { ...process.env, HOME: home } });
-  assert.equal(rm.status, 0, rm.stderr);
+  writeFileSync(dest, 'old instructions');
+  link();
+  const source = readFileSync(join(REPO, 'global/AGENTS.md'), 'utf8');
+  for (const rel of targets) {
+    assert.equal(readFileSync(join(home, rel), 'utf8'), source);
+  }
+  link('--remove');
   assert.ok(!existsSync(dest));
   assert.ok(!existsSync(memDest));
   assert.ok(existsSync(join(home, '.agents/corrections/inbox/keep.md')));
   for (const rel of targets) {
-    assert.ok(!existsSync(join(home, rel)));
+    assert.equal(lstatSync(join(home, rel), { throwIfNoEntry: false }), undefined);
   }
 });

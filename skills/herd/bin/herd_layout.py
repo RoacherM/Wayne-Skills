@@ -150,9 +150,15 @@ class View:
             self.split("Terminal · 脚本与测试", os.getcwd(), SHELL)
             self.verify()
 
-    def verify(self):
+    def verify_terminal(self):
         right = column(self.tab, self.main)
-        if [node["content"]["terminal"] for node in right] != [*self.workers, self.terminal]:
+        if not right or right[-1]["content"]["terminal"] != self.terminal:
+            raise ValueError("右下角 Terminal 已变更，请核对当前页")
+        return right
+
+    def verify(self):
+        right = self.verify_terminal()
+        if [node["content"]["terminal"] for node in right[:-1]] != self.workers:
             raise ValueError("分屏顺序与预期不符，请检查当前页，勿重复创建")
         return right
 
@@ -170,6 +176,9 @@ class View:
         for name, m in members.items():
             self.split(f"{name} · {m['task']}", m["cwd"], launch(project, name, m))
             m["agent"] = self.workers[-1]
+        self.equalize()
+
+    def equalize(self):
         # pane.split halves the previous pane. Set equal weights instead of dragging pixel dividers.
         for node in self.verify():
             self.active()

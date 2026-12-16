@@ -1,0 +1,52 @@
+diff --git a/SKILL.md b/SKILL.md
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -49,7 +49,7 @@
+         surface, primary text, muted text (meeting WCAG AA `4.5:1` contrast),
+         and one deliberate accent. Reserve extra status colors for genuine
+         interactive or semantic state.
+--   **Typography with strict 3-size body discipline & above-the-fold freedom**:
++-   **Typography and visual hierarchy**:
+     -   Use **at most 2 font families** across the project: either **1 versatile
+         sans family across weights** or a purposeful **2-font pairing** loaded
+         cleanly via `<link rel="preconnect">`, `@font-face`, or `next/font`. Do
+@@ -61,16 +61,9 @@
+         brief to a display serif paired with a generic sans; geometric,
+         neo-grotesk, or expressive sans display faces can be the stronger
+         primary choice.
+-    -   Lock **at most 3 font sizes across the body of the page** (e.g.,
+-        `--text-heading`, `--text-body`, `--text-sm`, or 3 consistent utility
+-        scale steps), differentiating subheadings (`<h3>`), buttons, and labels
+-        via **weight, font family, and text color** rather than inventing
+-        intermediate `20px-24px` steps (allow a 4th compact step only when the
+-        user explicitly requests a dense dashboard or multi-column data table).
+-        **Above-the-fold hero display type (or the page's primary `<h1>`) and
+-        the navbar brand wordmark do not count against this 3-size limit**, so
+-        give them bold, architectural scale, while **never placing tiny `< 13px`
+-        (`0.8125rem`) text above the fold**.
++    -   Use the project's type scale for headings, controls, and labels. Give
++        the primary heading and brand wordmark a bold scale. Keep text above
++        the fold at least `13px` (`0.8125rem`).
+     -   **Keep body prose & lists at one consistent scale**: Render all body
+         paragraphs and body bullet/numbered lists at the same body scale - do
+         not split consecutive paragraphs into an oversized `.lead` paragraph
+@@ -212,9 +205,7 @@
+         one primary action, and no bottom KPI/spec strip.
+     -   [ ] **Typography discipline**: At most `2` font families (`tabular-nums`
+         instead of a 3rd monospace font unless building a code, documentation,
+-        or terminal tool), at most `3` distinct body font-size steps below the
+-        hero (`4` only when a dense dashboard/table was requested; hero `<h1>`
+-        and navbar brand wordmark exempt), consistent body sizing across all
++        or terminal tool), consistent body sizing across all
+         paragraphs and lists, sentence-case UI labels, and zero `< 13px`
+         (`0.8125rem`) text above the fold.
+     -   [ ] **Zero decorative UI clutter**: Sections start directly with
+@@ -239,7 +230,7 @@
+         viewport height) and `390x844` mobile views**, and inspect the rendered
+         screenshots directly.
+     -   Verify single-line desktop navigation, clean scrolled header separation,
+-        zero text/visual collisions, sustained visual ambition and 3-size body
++        zero text/visual collisions, sustained visual ambition and clear type
+         hierarchy all the way to the footer, and zero horizontal overflow or
+         clipped display words on desktop and mobile. Apply any fixes in a single
+         focused pass.

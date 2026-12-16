@@ -22,7 +22,8 @@ def submit(view, command, marker):
     args = ["hc", "wait", "--json", terminal, "--output", marker, "--timeout", "600"]
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True) as waiter:
         try:
-            view.verify()
+            # A reviewer above the Terminal may have finished since we read the prompt.
+            view.verify_terminal()
             output("hc", "send", terminal, command, env={k: v for k, v in os.environ.items() if k != "HC_TERMINAL_ID"})
             message, _ = waiter.communicate(timeout=610)
         finally:

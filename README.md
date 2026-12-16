@@ -10,7 +10,7 @@
 | `ub-mode` | 写代码、改代码时用三件外部量具打分（`crapper` 复杂度×覆盖率 CRAP < 10、`dryer` 结构重复、`mutator` 变异测试）加本地跨语言静态门禁 `ub check`（Python/JS/TS/Rust 测试诚实度与静默空返回兜底）。上游三件套是 Uncle Bob 的 [crapper](https://github.com/unclebob/crapper) / [dryer](https://github.com/unclebob/dryer) / [mutator](https://github.com/unclebob/mutator)（0BSD），原样内置在 `skills/ub-mode/tools/`（`vendor.sh` 可直接同步上游）；`check` 独立放在 `skills/ub-mode/check/`，`scripts/ub` 共用 `~/.cache/ub-mode` 里的单一 uv Python 环境并附带 Python `.venv` 预检 | [uv](https://docs.astral.sh/uv/)、Python 3.11–3.14（uv 会自己下载） |
 | [`herdr`](skills/herdr/SKILL.md) | 操作分屏和终端。在 Herdr.app 里让 Agent 用右下角的 Terminal 跑脚本、测试和构建，可以直接看输出、退出码和历史 | Herdr.app + 同仓 `herd`；旧终端版用 `herdr --skill` |
 | [`herd`](skills/herd/SKILL.md) | 协调多个 Agent。原对话在左，右侧按分工竖排，共用底部 Terminal。公告板记录派工、求助、交接、打回和交付，支持跨机协作。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；自动分屏需要本机 Herdr.app、`hc` 和 zsh |
-| `implicit-state-machines` | 原样一句提示词：找出应用里所有隐式状态机，选同时提升 UX、DX、AX 且不破坏现有功能的方案 | 无 |
+| [`implicit-state-machines`](skills/implicit-state-machines/SKILL.md) | 沿指定流程找出卡住、重复执行或丢数据的路径，给出复现步骤和证据。修复后复验正常操作和失败后的恢复过程 | 无 |
 | `deslop` | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
 | [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
 | [`pstack`](skills/pstack/SKILL.md) | 点名才用的工程入口。用一句话说要查、要改还是要验，按需读取对应流程 | 开发和评审沿用 `vibe-coding`、`ub-mode`；分屏用 `herdr`，多 Agent 协作用 `herd` |
@@ -21,6 +21,8 @@
 ## 在 Herdr.app 查看 Herd 通信
 
 在主会话里说「用 herd，右边一人做回放器，一人准备音频样例，脚本放下面跑」。只想看测试过程，直接说「在右边跑 npm test，不开 Agent」。分屏和派工不依赖 Mod。
+
+接入 [统一评审](skills/vibe-coding/SKILL.md#统一评审规则) 的仓库用 `herd-run -- scripts/review.sh …`。`precheck` 在共用 Terminal 显示检查输出，`start` 把评审排在现有 Worker 和 Terminal 之间，`confirm` 只开指定的复核分屏。评审结束后在同一 Terminal 用 `wait` 和 `verify` 收集、校验报告。Herdr.app 外仍按原方式写日志。
 
 要看通信记录，可单独安装 [Herd 通信](skills/herd/mods/wayne-herd/) 到 Herdr.app。`sync` 不改 Herdr 配置。首次安装在仓库根目录运行以下命令，目标已存在时先核对版本，不覆盖：
 
@@ -46,6 +48,8 @@ test ! -e "$dest" && test ! -L "$dest" &&
 ## 全局 skill 清单
 
 通用网页设计与改版使用 `gemini-frontend-design`。NSH 应用遵循 `nsh-design-guides`，操作 Stitch 项目使用 `stitch`。
+
+`gemini-frontend-design` 1.0.0 的[可选补丁](global/guides/gemini-frontend-design.patch)取消「正文最多三档字号」，沿用项目的字号体系，保留首屏可读性、桌面和 390×844 手机截图检查。只在技能副本目录对 `SKILL.md` 用 `git apply` 试用，`sync` 不会改写外部技能。
 
 `global/skills.json` 按来源分为三类，另可用 `files` 拉取外部支撑目录。
 
@@ -84,13 +88,14 @@ node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 
 ## 全局 AGENTS.md 与 MEMORY.md
 
-全局规则做两层拆分，换机器 clone 仓库后跑一次 `link.sh` 即可同步：
-- [`global/AGENTS.md`](global/AGENTS.md) 在所有会话中生效，分为协作、代码、交付和学习四节。纠错时记录实际发生的事，单独写下对原因的推断，再根据后续反馈修正。
+`bash global/link.sh` 将规则复制到 `~/.agents/`，再把本机 Amp（`~/.config/amp/AGENTS.md`）、Claude Code、Codex、Pi、Factory Droid、Grok 和 Gemini 的指令入口链接到同一份 `AGENTS.md`。修改源文件后重新运行，另开会话读取新规则。脚本不修改云端设置。
+
+- [`global/AGENTS.md`](global/AGENTS.md) 是已接入的本机会话共用的规则，分为协作、代码、交付和学习四节。纠错时记录实际发生的事，单独写下对原因的推断，再根据后续反馈修正。
 - [`global/MEMORY.md`](global/MEMORY.md)（拷到 `~/.agents/MEMORY.md`，按需读取）：按 `界面与原型 / 编码与验证 / 文档与沟通 / 环境与配额` 四节沉淀个人工作习惯与跨项目历史纠偏记录，避免常驻规则越积越重。
 - **多 Agent 并行无锁纠偏收件箱**（[`global/corrections/`](global/corrections/)）：各分屏/业务仓遇到跨仓纠偏时，只往 `~/.agents/corrections/inbox/<时间>-<slug>-<pid>.md` 投递独立卡片，不越界直改 `MEMORY.md`；统一用 `wayne-skills inbox [--apply]` 加锁去重合入 `global/MEMORY.md` 与 `~/.agents/MEMORY.md` 并归档至 `promoted/`（`AGENTS.md` 与 `vibe-coding` 卡片保留待人工审阅）。
 
 ```bash
-bash global/link.sh                     # 拷 AGENTS.md / MEMORY.md 到 ~/.agents/，软链到 6 个 agent 指令位，准备 ~/.agents/corrections/{inbox,promoted}
+bash global/link.sh                     # 安装或刷新 7 个本机入口，准备 ~/.agents/corrections/{inbox,promoted}
 bash global/link.sh --remove            # 清理上述副本与指向 AGENTS.md 的软链（.bak 备份与 inbox/promoted 记录不动）
 node bin/wayne-skills.js inbox          # 查看并行会话投递的待合入纠偏卡
 node bin/wayne-skills.js inbox --apply  # 合入 MEMORY.md#<小节> 卡片、同步 ~/.agents/MEMORY.md 并归档到 promoted/

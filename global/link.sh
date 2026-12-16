@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install global/AGENTS.md and global/MEMORY.md into ~/.agents/, then point every agent's global
-# instruction slot at ~/.agents/AGENTS.md (Claude Code, Codex, Pi, Factory Droid, Grok, Gemini CLI / Antigravity).
+# Install global/AGENTS.md and global/MEMORY.md into ~/.agents/, then link the local clients below
+# to ~/.agents/AGENTS.md.
 # Also copies corrections/README.md to ~/.agents/corrections/README.md. Idempotent; rerun after every edit.
 #   bash global/link.sh            install
 #   bash global/link.sh --remove   remove the copies and the links that point at AGENTS.md (backups untouched)
@@ -13,6 +13,7 @@ MEM_DEST="$HOME/.agents/MEMORY.md"
 CORR_SRC="$GLOBAL_DIR/corrections/README.md"
 CORR_DEST="$HOME/.agents/corrections/README.md"
 TARGETS=(
+  "$HOME/.config/amp/AGENTS.md"
   "$HOME/.claude/CLAUDE.md"
   "$HOME/.codex/AGENTS.md"
   "$HOME/.pi/agent/AGENTS.md"

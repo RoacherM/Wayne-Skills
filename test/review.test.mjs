@@ -12,11 +12,12 @@ const ENTRY_TEMPLATE_SH = join(REPO_ROOT, 'skills/vibe-coding/scripts/review-ent
 const HOOKS_DIR = join(REPO_ROOT, 'skills/vibe-coding/scripts/hooks');
 
 function run(cmd, args, cwd, envExtra = {}) {
+  const clean = Object.entries(process.env).filter(([key]) => !/^(HC|HERD|HERDR|REVIEW)_/.test(key));
   const res = spawnSync(cmd, args, {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...Object.fromEntries(clean),
       GIT_AUTHOR_NAME: 'Test Author',
       GIT_AUTHOR_EMAIL: 'author@example.com',
       GIT_COMMITTER_NAME: 'Test Author',
@@ -96,6 +97,103 @@ function makeFakeAgy(binDir, name, body) {
   chmodSync(p, 0o755);
   return p;
 }
+
+function reviewDesktop(t) {
+  const repo = createTempRepo({ precheck: 'test -s src/core/engine.js && echo "engine checked"' });
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  git(repo, 'switch', '-c', 'feat/visible');
+  writeFileSync(join(repo, 'src/ui/view.js'), 'export const view = () => "v2";\n');
+  git(repo, 'commit', '-am', 'feat: change view');
+  const dir = join(repo, '.local/reviews/visible');
+  const bin = join(repo, '.local/test bin');
+  // A reviewer can only finish once its progress appears in the pane, not in a log dump on exit.
+  const agy = makeFakeAgy(bin, 'agy', `
+echo "$HC_TERMINAL_ID $HERD_MAIN $2" >&2
+node --input-type=module - "$HERD_ROOT/$HC_TERMINAL_ID.screen" <<'NODE'
+import { once } from 'node:events';
+import { readFileSync, watch } from 'node:fs';
+const file = process.argv[2];
+const updates = watch(file);
+const signal = AbortSignal.timeout(5000);
+while (!readFileSync(file, 'utf8').includes(process.env.HC_TERMINAL_ID)) {
+  await once(updates, 'change', { signal });
+}
+updates.close();
+NODE
+printf '可接受\\nCOUNTS: P0=0 P1=0 P2=0 P3=0\\n'
+`);
+  for (const client of ['herdr-app', 'hc']) {
+    cpSync(join(REPO_ROOT, 'test/fixtures/herdr.py'), join(bin, client));
+    chmodSync(join(bin, client), 0o755);
+  }
+  const state = join(bin, 'app.json');
+  const initial = {
+    ids: ['t1', 't3', 't2'], focus: 'p1', sends: [], run_workers: true,
+    launches: {
+      t2: ['/usr/bin/env', '-C', repo, 'HERD_MAIN=t1', 'HISTFILE=/dev/null', '/bin/zsh', '-f'],
+      t3: ['/usr/bin/env', '-C', repo, 'HERD_MAIN=t1', `HERD_PROJECT=${repo}`, 'HERD_MEMBER=writer', 'paco'],
+    },
+  };
+  writeFileSync(state, JSON.stringify(initial));
+  const env = {
+    PATH: `${bin}:${process.env.PATH}`, HOME: bin, HC_TERMINAL_ID: 't2', HERD_MAIN: 't1',
+    HERD_ROOT: bin, HERD_RUN_DIR: bin, REVIEW_AGY_BIN: agy,
+  };
+  const review = (action, args = [], extra = {}) =>
+    run('bash', ['scripts/review.sh', action, 'visible', ...args], repo, { ...env, ...extra });
+  const pre = review('precheck', ['main']);
+  assert.equal(pre.status, 0, pre.stderr);
+  assert.match(pre.stderr, /engine checked/);
+  return { dir, bin, state, initial, review, app: () => JSON.parse(readFileSync(state, 'utf8')) };
+}
+
+describe('Herdr.app review from the shared Terminal', () => {
+  it('runs both blind reviews and only the selected confirmation above the same Terminal', t => {
+    const { dir, bin, state, initial, review, app } = reviewDesktop(t);
+    for (const [action, args, slots] of [['start', [], ['carbon', 'argon']], ['confirm', ['argon', 'main'], ['argon']]]) {
+      writeFileSync(state, JSON.stringify(initial)); // Herdr closes a pane when its program exits.
+      const result = review(action, args);
+      assert.equal(result.status, 0, result.stderr);
+      const waited = review('wait', ['10']);
+      assert.equal(waited.status, 0, waited.stderr);
+      const view = app();
+      const panes = slots.map((_, i) => `t${i + 4}`);
+      assert.deepEqual(view.ids, ['t1', 't3', ...panes, 't2']);
+      assert.deepEqual(view.temporary, panes, 'only reviewers must not respawn as shells on timeout');
+      assert.equal(view.focus, 'p1');
+      assert.deepEqual(view.sends, []);
+      assert.deepEqual(view.launches.t2, initial.launches.t2);
+      assert.deepEqual(view.launches.t3, initial.launches.t3);
+      for (const [i, slot] of slots.entries()) {
+        const screen = readFileSync(join(bin, `${panes[i]}.screen`), 'utf8');
+        const live = `${panes[i]} t1 gemini-4-${slot}-high`;
+        assert.ok(screen.startsWith(`评审 · ${slot} `), screen);
+        assert.ok(screen.includes(live), screen);
+        assert.match(screen, /COUNTS: P0=0 P1=0/);
+        assert.match(screen, /退出码 0/);
+        assert.equal(readFileSync(join(dir, `run-${slot}.err`), 'utf8').trim(), live);
+        assert.equal(readFileSync(join(dir, `review-${slot}.md`), 'utf8'), '可接受\nCOUNTS: P0=0 P1=0 P2=0 P3=0\n');
+      }
+      const verified = review('verify');
+      assert.equal(verified.status, 0, verified.stderr);
+    }
+  });
+
+  it('never falls back to a hidden reviewer when the tab or caller is wrong, and leaves dry runs inert', t => {
+    const { dir, initial, review, app } = reviewDesktop(t);
+    const dry = review('start', [], { REVIEW_DRY: '1' });
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /--print-timeout 1800s/);
+    const switched = review('start', [], { ACTIVE: 'elsewhere' });
+    assert.notEqual(switched.status, 0);
+    assert.match(switched.stderr, /当前页已切换/);
+    const foreign = review('confirm', ['carbon', 'main'], { HC_TERMINAL_ID: 't9' });
+    assert.notEqual(foreign.status, 0);
+    assert.match(foreign.stderr, /Terminal/);
+    assert.deepEqual(app(), initial);
+    assert.ok(!existsSync(join(dir, 'pid-carbon')));
+  });
+});
 
 describe('unified review.sh and git gate hooks', () => {
   it('1. rejects unreviewed feature branch at merge gate (and direct code commit on main)', () => {

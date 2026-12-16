@@ -90,6 +90,6 @@ verify: node --test tests/video-task-worker.test.mjs
 
 ## 验收条件（Red → Green）
 - [ ] 在 `tests/video-task-worker.test.mjs` 新增测试：持续有 ping 超过 30 分钟的流不触发超时（旧代码 FAIL，新代码 PASS）。
-- [ ] `npm test` 全部通过。
+- [ ] 本仓库的全量测试通过（这个 Node.js 示例用 `npm test`）。
 - [ ] 同步更新 `docs/subsystems/video-task.md` 的超时说明。
 ```
