@@ -10,9 +10,14 @@
     "expected_output": "共享工具只交给一个提供方。其他人现在能独立准备样例才先做，否则排后。缺输入向提供方发 [blocked]，最小接口跑通后只给依赖方发 [ready]，带版本、路径和复现命令。"
   },
   {
+    "id": "topology-current-tab-only",
+    "prompt": "我只想看这个页里 Agent 之间的通信拓扑图，不要让我选项目。",
+    "expected_output": "仅在当前 Herdr.app 页查看已安装的 wayne-herd。先查 overlays，图已显示就不重复切换。找不到唯一团队时保持空态，不选目录、切页、组队或展示消息正文；未安装时不擅自安装。"
+  },
+  {
     "id": "one-post-multiple-receipts",
     "prompt": "想看他们之间怎么沟通的。回放器发给音频和视频那条，两个都读到了吗？",
-    "expected_output": "打开已安装的 Herd 通信或读取本轮公告板和派送记录。分别核对两人的回执，区分待派送、已发出、被拦截和已写通知；不把发出推断成已读，不读私人对话，也不擅自安装 Mod。"
+    "expected_output": "用 herd-read 定位原帖，按序号在 watch.state.json 和 watch.log 里分别核对两人的派送结果，区分待派送、已发出、被拦截和已写通知。不把连线或发出推断成已读，不读私人对话。"
   },
   {
     "id": "multi-worker-cross-cli-dispatch",

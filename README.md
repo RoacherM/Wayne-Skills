@@ -24,7 +24,7 @@
 
 接入 [统一评审](skills/vibe-coding/SKILL.md#统一评审规则) 的仓库用 `herd-run -- scripts/review.sh …`。`precheck` 在共用 Terminal 显示检查输出，`start` 把评审排在现有 Worker 和 Terminal 之间，`confirm` 只开指定的复核分屏。评审结束后在同一 Terminal 用 `wait` 和 `verify` 收集、校验报告。Herdr.app 外仍按原方式写日志。
 
-要看通信记录，可单独安装 [Herd 通信](skills/herd/mods/wayne-herd/) 到 Herdr.app。`sync` 不改 Herdr 配置。首次安装在仓库根目录运行以下命令，目标已存在时先核对版本，不覆盖：
+要看谁在和谁通信，可单独安装 [Herd 通信拓扑图](skills/herd/mods/wayne-herd/) 到 Herdr.app。`sync` 不改 Herdr 配置。首次安装在仓库根目录运行以下命令，目标已存在时先核对版本，不覆盖：
 
 ```sh
 dest="$HOME/.config/herdr-app/mods/wayne-herd"
@@ -33,7 +33,7 @@ test ! -e "$dest" && test ! -L "$dest" &&
   herdr-app check "$dest"
 ```
 
-按 `⌘⇧P` 搜「Herd: 通信记录」。面板按当前页选择项目，也可以打开旧项目目录。点一条记录看原文和每个收件人的派送状态。**已发出不等于已读**。面板只读本地花名册、公告板和回执，无需额外服务，不采集各自的会话。
+在 `herd-layout` 创建分屏的那一页按 `⌘⇧P`，搜「Herd: 通信拓扑图」。图随当前页和公告板更新，不用选目录。箭头指向收件人，数字是这个方向的消息数，最新一条消息的所有连线高亮。图只读本机花名册、公告板和派送记录，不采集各自的会话，也不另起服务。
 
 ## pstack 用法
 

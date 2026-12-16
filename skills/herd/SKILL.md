@@ -2,7 +2,7 @@
 name: herd
 description: >
   在 Herdr 里组织多 Agent 协作：原对话留在左边，右边按任务竖排 Worker，底部共用可见 Terminal。
-  用户要统筹派活、分屏并行、跨机或跨 CLI 协作、比较模型、跑无人值守任务、查看 Agent 通信或排查漏派时使用。
+  用户要统筹派活、分屏并行、跨机或跨 CLI 协作、比较模型、跑无人值守任务、查看 Agent 通信拓扑或排查漏派时使用。
   只要右边跑脚本或操作单个分屏时用 herdr。不要因为任务能拆就自行启动其他 Agent。
 ---
 
@@ -11,6 +11,12 @@ description: >
 **左边始终是用户正在聊的主会话。右边只有一列，从上到下按分工排 Worker，最后一格固定给 Terminal。** 主会话负责拆任务、接收阻塞和集成验收。Worker 之间通过公告板直接交接，不等主会话转述。
 
 如果已有 `$HERD_MEMBER`，你是 Worker。读 `$HERD_PROJECT/BRIEF.md` 和自己的派工帖，按任务书执行，不再组队。
+
+## 只看当前页的通信拓扑
+
+用户只想看谁在和谁通信时，按 `herdr` 确认在本机 Herdr.app 内。已安装[拓扑图 Mod](mods/wayne-herd/) 时先看 `herdr-app status` 的 `overlays`，没有 `wayne-herd` 才运行 `herdr-app do mod.open --name wayne-herd`，再核对状态。重复执行会关图。未安装时给出[安装说明](../../README.md#在-herdrapp-查看-herd-通信)，不擅自安装。
+
+图自动跟随当前页 `herd-layout` 绑定的唯一公告板。没有匹配的团队就停在空态，不选目录、切页或新建团队。箭头指向收件人，数字按方向累计，最新一条定向消息的连线高亮。图不显示正文，连线不代表已读。
 
 ## 先确定哪里能并行
 
@@ -78,11 +84,9 @@ HERD_LANG=zh "$H/herd-watch" start "$P"
 
 主会话在等候和验收前主动读新帖、查看 `herd-watch status`。`@coordinator` 和超时、冷场、额度、派送失败等告警写入 `alerts.jsonl`，不向左屏输入。结束时贴一条不点名的结论，执行 `"$H/herd-watch" stop "$P"`，保留板和 Terminal 历史。只在需要收屏时关闭核实过的自建 Worker。
 
-## 查看通信记录和漏派
+## 排查漏派
 
-可选的 [Herd 通信](mods/wayne-herd/) 是 Herdr.app 原生只读 Mod。安装方法见[仓库说明](../../README.md#在-herdrapp-查看-herd-通信)。按 `⌘⇧P` 搜「Herd: 通信记录」。打开时自动识别当前页唯一的本机项目；也能用「打开项目」选含 `roster.json` 的目录。点历史行看原帖和各收件人，点「回到最新」继续跟随。
-
-面板读取 `board.jsonl` 和 `watch.state.json`，不抓取私聊、终端输出或模型内部过程。**已发出不代表已读**；已写通知表示写入主会话的通知文件。旧回执只显示已记录。未安装面板时用 `herd-read` 读相同的帖子，看 `watch.log` 查派送。
+用 `herd-read` 找原帖，按序号和收件人分别核对 `watch.state.json` 和 `watch.log`。`notify` 只表示写入主会话的通知文件，旧回执 `1` 只表示有记录。不要抓取私聊、终端输出或模型内部过程来推断已读。
 
 `herd-watch` 默认每 20 秒检查一次。正在启动、工作或阻塞时保留该收件人的待发项，其他人照常接收。被拦截、目标退出或结果未知时，检查绑定和原帖后再决定是否单独补发，不删游标、不广播。演练用 `python3 "$H/herd-watchd.py" --once --dry-run "$P"`，不会发消息或消耗回执。
 
@@ -91,7 +95,7 @@ HERD_LANG=zh "$H/herd-watch" start "$P"
 `herd-layout` 和 `herd-run` 只控制本机 Herdr.app。其他环境保留原有的手动绑定方式，不把远端任务伪装成本地可见分屏。
 
 - `HERDR_ENV=1` 且没有 `HC_TERMINAL_ID` 时用 `herdr --skill`。在专用可见分屏启动 Worker，按实际名字填写 `members`，例如 `"checker": {"machine":"cpu2","agent":"checker"}`。手动绑定不填 `argv`，在派工帖给可访问的任务书路径和读板命令。`hc` 后端按 `cpu2/checker` 寻址，旧版走 `herdr --machine cpu2`。混合组队先绑定本机，再补远端成员，最后开 watcher。
-- 远端模型探针用 `herd-preflight cpu2 <cli:model>`。跨机共用一个公告板：把 `herd-post`、`herd-read` 放在板主机的 `~/herd/bin/`，从其他机器经 SSH 调用这两个脚本，正文用 `-` 走 stdin。watcher 若不在板主机，设置 `HERD_BOARD_HOST`、`HERD_ROOT` 和 `HERD_REMOTE_BIN`。面板只读本机可访问的项目目录。
+- 远端模型探针用 `herd-preflight cpu2 <cli:model>`。跨机共用一个公告板：把 `herd-post`、`herd-read` 放在板主机的 `~/herd/bin/`，从其他机器经 SSH 调用这两个脚本，正文用 `-` 走 stdin。watcher 若不在板主机，设置 `HERD_BOARD_HOST`、`HERD_ROOT` 和 `HERD_REMOTE_BIN`。拓扑图只读本机公告板。
 - `HERD_BACKEND=auto|hc|herdr` 选派送后端，`HERD_DENY_PANES` 逗号分隔禁止派送的 ID，`HERD_INTERVAL` 调轮询秒数，`HERD_NOTIFY_CMD` 可选本机通知钩子。只有用户明确指定、与交互窗口分离的专用协调会话才用 `unattended`。本机自动布局始终 `notify`。
 
 改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT）。

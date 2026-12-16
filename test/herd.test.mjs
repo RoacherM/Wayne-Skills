@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { projectForTab, routes } from '../skills/herd/mods/wayne-herd/routes.js';
+import { layout, topology } from '../skills/herd/mods/wayne-herd/topology.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BIN = join(REPO_ROOT, 'skills/herd/bin');
@@ -508,6 +509,103 @@ esac
 });
 
 describe('Herd 通信', () => {
+  const members = { replay: { task: '统一回放器' }, audio: {}, video: {} };
+  const post = (seq, agent, text) => JSON.stringify({ seq, agent, text });
+
+  it('counts each addressed direction once per post, including multicast and legacy receipts', () => {
+    const handoff = post(4, 'replay', '@audio @video @audio [ready] 样例来自 @coordinator');
+    const board = [
+      post(1, 'coordinator', '@replay [start] 见任务书'),
+      post(2, 'audio', '@replay @audio [blocked] 参数？'),
+      post(3, 'audio', 'old format'), handoff, handoff, post(5, 'coordinator', '验收中'),
+    ].join('\n');
+    const state = { notified: { '3:replay': 1, '4:audio': 'ok' } };
+    const graph = topology({ ...members, idle: {} }, board, state);
+    assert.deepEqual(graph.nodes.map(n => n.name), ['coordinator', 'replay', 'audio', 'video', 'idle']);
+    assert.equal(graph.nodes[1].role, '统一回放器');
+    assert.deepEqual(graph.links.map(l => [l.from, l.to, l.count, l.latest]), [
+      ['coordinator', 'replay', 1, false], ['audio', 'replay', 2, false],
+      ['replay', 'audio', 1, true], ['replay', 'video', 1, true],
+    ]);
+    assert.throws(() => topology(members, board + '\n{', state), SyntaxError);
+    assert.throws(() => topology(members, board + '\n' + post(4, 'replay', '@video [ready] 新样例'), state), /#4/);
+    for (const invalid of [post(0, 'audio', '序号'), post(2, null, '发送者'), post(3, 'audio', null)]) {
+      assert.throws(() => topology(members, handoff + '\n' + invalid, state), /board.jsonl 第 2 条/);
+    }
+  });
+
+  it('keeps the last real route highlighted despite stale receipts, typos and posts from former workers', () => {
+    const board = [
+      post(2, 'audio', '@REPLAY [blocked] 见 @video 的样例'),
+      post(1, 'coordinator', '@audio [start] 准备样例'),
+      post(3, 'replay', '@auido [ready] 已就绪'),
+      post(4, 'former', '@video [ready] 旧消息'),
+    ].join('\n');
+    const state = { notified: { '2:video': 1, '2:audio': 1 }, failed: { '3:auido': 'missing' } };
+    const graph = topology(members, board, state);
+    assert.deepEqual(graph.links.map(l => [l.from, l.to, l.latest]), [
+      ['coordinator', 'audio', false], ['audio', 'replay', true],
+    ]);
+    assert.doesNotMatch(JSON.stringify(graph), /样例|旧消息/);
+  });
+
+  it('keeps seats fixed, clips arrows to the recipient and separates opposite directions', () => {
+    const board = [post(1, 'coordinator', '@replay [start] 任务'), post(2, 'replay', '@coordinator [done] 完成')];
+    const view = lines => layout(topology(members, lines.join('\n'), {}), 800, 500);
+    const blank = view([]);
+    assert.deepEqual(blank.links, []);
+    const { nodes, links } = view(board);
+    assert.deepEqual(nodes, blank.nodes);
+    const [main, replay, audio, video] = nodes;
+    assert.ok(main.x < replay.x);
+    assert.equal(main.y, replay.y);
+    assert.ok(audio.y < main.y && main.y < video.y);
+    const [out, back] = links;
+    assert.equal(out.end.x, replay.x - replay.w / 2);
+    assert.equal(back.end.x, main.x + main.w / 2);
+    assert.equal(out.badge.x, 400);
+    assert.equal(back.badge.x, 400);
+    assert.ok(out.end.y > replay.y && back.end.y < main.y);
+    assert.ok(Math.abs(out.badge.y - back.badge.y) > 26);
+    assert.equal(back.latest, true);
+    assert.equal(out.latest, false);
+    const [single] = view(board.slice(0, 1)).links;
+    assert.equal(single.start.x, main.x + main.w / 2);
+    assert.equal(single.badge.y, main.y);
+  });
+
+  it('places counts on their own lines, clear of the crossing in a four-agent conversation', () => {
+    const board = [post(1, 'coordinator', '@replay [start] 任务'), post(2, 'audio', '@video [ready] 样例')];
+    const { nodes, links } = layout(topology(members, board.join('\n'), {}), 800, 500);
+    const [main, replay, audio, video] = nodes;
+    const [horizontal, vertical] = links;
+    assert.equal(vertical.start.y, audio.y + audio.h / 2);
+    assert.equal(vertical.end.y, video.y - video.h / 2);
+    assert.equal(vertical.badge.x, audio.x);
+    assert.equal(horizontal.badge.y, main.y);
+    assert.ok(Math.abs(vertical.badge.y - main.y) > 13);
+    assert.ok(Math.abs(horizontal.badge.x - audio.x) > 13);
+    assert.ok(horizontal.badge.x > main.x && horizontal.badge.x < replay.x);
+    assert.ok(vertical.badge.y > audio.y && vertical.badge.y < video.y);
+  });
+
+  it('keeps every agent visible on a small, scrollable canvas', () => {
+    const roster = {};
+    for (let n = 1; n <= 10; n++) {
+      const { nodes, width, height } = layout(topology(roster, '', {}), 310, 225);
+      assert.equal(nodes.length, n);
+      if (n === 1) assert.deepEqual([width, height], [310, 225]);
+      for (const [i, node] of nodes.entries()) {
+        assert.ok(node.x >= node.w / 2 + 36 && node.x + node.w / 2 + 36 <= width);
+        assert.ok(node.y >= node.h / 2 + 36 && node.y + node.h / 2 + 36 <= height);
+        for (const next of nodes.slice(i + 1)) {
+          assert.ok(Math.abs(node.x - next.x) >= node.w || Math.abs(node.y - next.y) >= node.h, `${n} nodes overlap`);
+        }
+      }
+      roster[`worker-${n}`] = {};
+    }
+  });
+
   it('preserves legacy receipts without interpreting them as delivery or read confirmations', () => {
     const board = ['@fix check both', '@coordinator [done] report.md', 'on the board only'].map((text, i) =>
       JSON.stringify({ seq: i + 1, agent: 'tester', time: '2026-01-01T00:00:00Z', text })).join('\n');
@@ -533,8 +631,11 @@ describe('Herd 通信', () => {
       assert.equal(projectForTab('here', panes, [{ ...current, argv: current.argv.slice(0, length) }]), null);
     }
     assert.equal(projectForTab('here', panes, [{ ...current, argv: ['other', ...current.argv.slice(1)] }]), null);
+    assert.equal(projectForTab('here', panes, [{ ...current, argv: current.argv.with(3, 'OTHER=t1') }]), null);
     assert.equal(projectForTab('here', panes, [worker('t2', 't1', '../wrong')]), null);
     assert.equal(projectForTab('here', panes, [elsewhere, current]), '/one');
+    assert.equal(projectForTab('here', panes, [current, worker('t3', 't1', '/one')]), '/one');
+    assert.equal(projectForTab('here', panes, [worker('t2', 't2', '/self')]), null);
     assert.equal(projectForTab('here', panes, [worker('t2', 't4', '/other')]), null);
     assert.equal(projectForTab('here', panes, [current, worker('t3', 't1', '/two')]), null);
   });
