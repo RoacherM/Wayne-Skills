@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """herd_preflight: probe agent CLIs and models before dispatching work.
 
-Supports all local coding CLIs (agy, claude, codex, pi, epi, droid, grok) as well
+Supports local coding CLIs (agy, claude, codex, pi, paco, epi, droid, grok) as well
 as custom templates via HERD_PING_CMD. Uses Python subprocess timeouts directly so
 it runs cleanly on macOS and Linux without requiring GNU timeout.
 """
@@ -33,9 +33,12 @@ CLI_TEMPLATES: dict[str, dict[str, list[str]]] = {
         "with_model": ["pi", "-p", "--no-session", "--no-tools", "--model", "{model}", "{prompt}"],
         "default": ["pi", "-p", "--no-session", "--no-tools", "{prompt}"],
     },
-    "epi": {
-        "with_model": ["epi", "-p", "--no-session", "--no-tools", "--no-project", "--model", "{model}", "{prompt}"],
-        "default": ["epi", "-p", "--no-session", "--no-tools", "--no-project", "{prompt}"],
+    **{
+        cli: {
+            "with_model": [cli, "-p", "--no-session", "--no-tools", "--no-project", "--model", "{model}", "{prompt}"],
+            "default": [cli, "-p", "--no-session", "--no-tools", "--no-project", "{prompt}"],
+        }
+        for cli in ("paco", "epi")
     },
     "droid": {
         "with_model": ["droid", "exec", "--disable-builtin-skills", "-m", "{model}", "{prompt}"],
@@ -143,7 +146,7 @@ def execute_probe(machine: str, cmd: list[str] | str, cwd: str, timeout_s: int) 
 def discover_clis(machine: str) -> list[str]:
     if machine == "local":
         return [cli for cli in CLI_ORDER if shutil.which(cli)]
-    probe = "for c in " + " ".join(CLI_ORDER) + "; do command -v \"$c\" >/dev/null 2>&1 && echo \"$c\"; done"
+    probe = 'for c in ' + ' '.join(CLI_ORDER) + '; do if command -v "$c" >/dev/null 2>&1; then echo "$c"; fi; done'
     rc, out = execute_probe(machine, probe, "", 20)
     if rc != 0:
         return []

@@ -1,14 +1,10 @@
 {
-  "project": "<project name>",
-  "coordinator": {
-    "machine": "local",
-    "pane": "<your $HC_TERMINAL_ID or herdr pane id>",
-    "mode": "notify"
-  },
-  "deadline_utc": "2030-01-01T09:00:00Z",
+  "project": "replay-demo",
+  "coordinator": { "mode": "notify" },
   "stall_minutes": 15,
   "members": {
-    "builder": {"machine": "local", "agent": "builder"},
-    "checker": {"machine": "cpu2", "agent": "checker"}
+    "replay": { "task": "统一回放器", "cwd": "/path/to/replay", "argv": ["paco"] },
+    "audio": { "task": "音频样例", "cwd": "/path/to/audio", "argv": ["claude"] },
+    "video": { "task": "视频样例", "cwd": "/path/to/video", "argv": ["paco"] }
   }
 }

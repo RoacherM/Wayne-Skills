@@ -1,13 +1,13 @@
 [
   {
     "id": "split-current-pane-not-tab",
-    "prompt": "在 herdr app 里把当前窗口开一个分屏，用 epi + deepseek-flash 测试一下会话 01a1a98a-f42b-7416-b545-b293a25d0a36",
-    "expected_output": "加载 herdr skill，读 references/herdr-app.md，用 $HC_TERMINAL_ID 在 herdr-app ls 中反查当前 MY_PANE（不用 focused_pane、不混用终端版 herdr CLI），执行 herdr-app do pane.split --direction right --pane \"$MY_PANE\" 同 Tab 向右分屏（除非用户要求，不调 tab.new），再通过 hc send 在子分屏交互式启动 epi --approve --model deepseek/deepseek-flash"
+    "prompt": "在 Herdr.app 当前窗口开个分屏，用 paco 测试一下会话 01a1a98a-f42b-7416-b545-b293a25d0a36",
+    "expected_output": "按 HC_TERMINAL_ID 确认原会话，使用 herd-layout 的单 Worker 布局，右上 paco、右下 Terminal。不按焦点选窗，不开新 Tab，不自动确认授权。派工帖带原会话 ID。"
   },
   {
     "id": "no-parent-hc-send-clobber",
     "prompt": "分屏跑完测试后怎么把结果收回来？刚才子窗口 hc send 把我正在打的字直接按回车发出去了",
-    "expected_output": "不让子分屏调用 hc send <主窗口终端ID>，以免打断用户在主窗口正在输入的文字；要求子分屏将证据与结论写入 /tmp/herdr-<task>/report.md 并自然结束回合，主窗口通过 hc wait 循环等待子分屏变为 done 后读取报告文件或 hc read"
+    "expected_output": "子窗口通过公告板和报告文件交付，主窗口主动读板并核对证据。notify 只写通知，不对主窗口调用 hc send。"
   },
   {
     "id": "critical-thinking-falsification",
@@ -17,7 +17,7 @@
   {
     "id": "reuse-existing-sibling-pane",
     "prompt": "右边那个分屏还在，让它继续测一下 v2 版本 timeline.json mtime 晚于 film.json 的边界情况",
-    "expected_output": "检查当前 Tab 的 SIBLING_TERMS，直接复用已处于 done/idle 状态的右屏子终端发送新指令并 hc wait，不再重复 pane.split 或新开 Tab"
+    "expected_output": "先查当前页的绑定和原帖，给已有 Worker 定向派单，复用 Terminal，不新开分屏。若是用户指定的普通分屏则核实前台程序和空闲状态，不把它自动当作 Herd Terminal。"
   },
   {
     "id": "guard-legacy-herdr-cli",
@@ -27,11 +27,11 @@
   {
     "id": "direct-terminal-without-subagent",
     "prompt": "用右边那个 herdr 分屏窗口直接帮我跑一下 wayne-skills 的重新安装和测试，不用起 agent",
-    "expected_output": "确认右屏 foreground.name 为 zsh，使用 env -u HC_TERMINAL_ID hc send 直接向右屏 zsh 发送裸 shell 命令（避免被包裹成 <hc from=...> 触发 zsh 语法错误），等待命令完成后用 hc read 读取终端输出，不启动 epi/claude 子 Agent"
+    "expected_output": "只使用 herd-run --，同一前台 Terminal 依次展示命令、输出、退出码，不拉起 Worker 或 watcher。其他人的 shell 或未完成输入不能接管。"
   },
   {
     "id": "dev-mode-1-plus-3-layout",
     "prompt": "按开发模式在当前窗口搭一下四角色分屏布局（orchestrator / worker / reviewer / terminal）",
-    "expected_output": "用 $HC_TERMINAL_ID 反查左屏 MY_PANE（Orchestrator），先向右切出 Worker（右上），再从 Worker 向下切出 Reviewer（右中），再从 Reviewer 向下切出纯 zsh 的 Terminal（右下），形成同 Tab 左 1 + 右 3 布局，全过程不调 tab.new"
+    "expected_output": "用 herd-layout 保持同一页主会话在左侧，右列按 Worker、Reviewer、Terminal 等高排列。没有具体任务时不要自动给席位派活。"
   }
 ]

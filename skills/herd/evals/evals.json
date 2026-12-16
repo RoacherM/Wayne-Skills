@@ -1,8 +1,23 @@
 [
   {
+    "id": "left-session-right-stack",
+    "prompt": "我想要的是左边对话做主 session，右边三个窗口从上往下并列，做不同的事情。脚本也放 Herdr 里跑给我看。",
+    "expected_output": "保留原会话和同一 Tab，按三个独立任务填 roster 和共享 BRIEF。先预览 herd-layout，再 --apply，让脚本写回 ID；右列从上到下为三个 Worker 和一个共用 Terminal。每人只通过一条 [start] 派工，脚本用 herd-run，拒绝后台 Worker 和重复开窗。"
+  },
+  {
+    "id": "unblock-only-consumers",
+    "prompt": "回放器还没写完，音频视频图片三组都卡在同一个工具上了。别再一起等着了，怎么分？",
+    "expected_output": "共享工具只交给一个提供方。其他人现在能独立准备样例才先做，否则排后。缺输入向提供方发 [blocked]，最小接口跑通后只给依赖方发 [ready]，带版本、路径和复现命令。"
+  },
+  {
+    "id": "one-post-multiple-receipts",
+    "prompt": "想看他们之间怎么沟通的。回放器发给音频和视频那条，两个都读到了吗？",
+    "expected_output": "打开已安装的 Herd 通信或读取本轮公告板和派送记录。分别核对两人的回执，区分待派送、已发出、被拦截和已写通知；不把发出推断成已读，不读私人对话，也不擅自安装 Mod。"
+  },
+  {
     "id": "multi-worker-cross-cli-dispatch",
     "prompt": "帮我统筹一下这个重构任务：本机用 claude 和 codex 两个 worker 并行改不同模块，cpu2 上再起一个 droid 跑压测，先测一下模型额度，30 分钟截止",
-    "expected_output": "加载 herd skill，先跑 herd-preflight 探测本机 claude / codex 和远端 cpu2 的 droid，写 BRIEF.md（含文件/worktree 边界、机检命令和 30 分钟绝对截止时间）与 roster.json（coordinator.mode 保持默认 notify、checker 指向 machine cpu2），用 hc 启动各 worker 并在公告板派活，最后启动 herd-watch"
+    "expected_output": "在右下角用 herd-run 做本机和 cpu2 的指定模型探针。写所有权、交接和 30 分钟绝对截止时间。先用 herd-layout 绑定本机两人，远端单独绑定 machine 和 agent，启动一个 watcher 定向派活。"
   },
   {
     "id": "protect-interactive-coordinator-pane",
@@ -12,11 +27,11 @@
   {
     "id": "preflight-all-local-clis-distinguish-503",
     "prompt": "开工前测一下我本机所有 agent CLI 哪个还能用，有一个返回 503 No capacity 要不要直接换掉？",
-    "expected_output": "运行 herd-preflight local --all 探测本机已装的 agy/claude/codex/pi/epi/droid/grok；明确区分 no-capacity（503，临时容量紧张，稍后重试不必换模型）与 quota（额度耗尽，需切备用模型）"
+    "expected_output": "在可见 Terminal 运行 herd-preflight local --all，包含已装的 paco。区分 no-capacity（503，稍后重试）和 quota（换备用模型）。"
   },
   {
     "id": "acceptance-requires-done-and-checks-not-hc-idle",
     "prompt": "我看 hc ls 里两个 worker 状态都变成 done 了，可以直接合代码了吗？",
-    "expected_output": "说明 hc 的 done/idle 只表示终端回合停止，不算任务完成；必须检查公告板是否有 @coordinator [done] 帖并由协调者亲手跑通 BRIEF.md 里的所有机检命令（不通过则发 @<name> failed: <原因> 打回，herd-watchd 会自动恢复冷场追踪）；达到评审边界时走 vibe-coding 的 review.sh"
+    "expected_output": "hc 的 done/idle 只表示本回合停止。先核对每人的 @coordinator [done]、原始证据和后续打回，主会话在集成工作区用 herd-run 复验。仅向失败项的负责人发 [rework]，需要独立评审时按 vibe-coding 执行。"
   }
 ]

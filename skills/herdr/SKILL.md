@@ -1,10 +1,8 @@
 ---
 name: herdr
 description: >
-  在 Herdr 里控制分屏、终端和其他 Agent。两种 Herdr 都管：Herdr.app（`herdr-app` + `hc`，
-  有我的分屏开发流程：日常左 1 + 右 2，按需加开 Reviewer）和终端版 `herdr`。
-  用户提到 Herdr、Herdr.app、herdr-app、hc、分屏、开个分屏、子窗口测试、分屏 review、右边窗口跑一下时使用。
-  只是任务适合并行或后台跑时不要用。
+  控制 Herdr.app 和终端版 herdr。用户提到 Herdr、herdr-app、hc、开分屏、子窗口测试、分屏 review、右边跑一下时使用。
+  在 Herdr.app 中执行开发脚本、测试和构建时也用它，复用当前页右下角的可见 Terminal。多 Agent 分工和通信记录用 herd。
 ---
 
 # Herdr

@@ -38,17 +38,23 @@ DEFAULT_QUOTA_RE = (
     r"|usage limit reached|reached your [^\n]*usage limit"
     r"|insufficient_quota|credit balance is too low|API Error:\s*402\b)"
 )
+HEADER = re.compile(r"^\s*((?:@[\w-]+\s+)+)\[(start|ready|blocked|rework|done)\]", re.IGNORECASE)
 REWORK_RE = re.compile(r"(\[rework\]|\bfailed:|打回|重做|\brejected\b)", re.IGNORECASE)
+DEFER = {"blocked", "working", "starting"}
 
 MESSAGES = {
     "en": {
-        "wake": "[board] #{seq} from {agent}: {text}. Read the board with herd-read.",
+        "wake": "[board] #{seq} from {agent}: {text}",
+        "read": "Read the full post with herd-read.",
+        "start": 'You are {name}. Read $HERD_PROJECT/BRIEF.md and run "$HERD_BIN/herd-read" "$HERD_PROJECT". Use "$HERD_BIN/herd-run" -- for scripts. Report on the board, never by typing into other panes.',
         "deadline": "[herd-watch] Deadline {dl} reached. Accept what exists now (herd-read shows the board).",
         "stall": "[herd-watch] No new post for {sm} minutes; still without [done]: {names}. Please check.",
         "quota": "[herd-watch] Member {name}'s pane shows a quota message: {line}. Switch to the fallback model.",
     },
     "zh": {
-        "wake": "[board] #{seq} 来自 {agent}：{text}。请用 herd-read 读公告板",
+        "wake": "[board] #{seq} 来自 {agent}：{text}",
+        "read": "请用 herd-read 查看原帖。",
+        "start": '你是 {name}。先读 $HERD_PROJECT/BRIEF.md，再用 "$HERD_BIN/herd-read" "$HERD_PROJECT" 查任务。脚本用 "$HERD_BIN/herd-run" -- 执行。到板上汇报，不往别人的窗格打字。',
         "deadline": "[herd-watch] 已到截止时间 {dl}。请按现有产物验收收卷（herd-read 看公告板）。",
         "stall": "[herd-watch] 公告板已 {sm} 分钟无新帖，未交 [done]：{names}。请检查。",
         "quota": "[herd-watch] 成员 {name} 窗格出现额度耗尽字样：{line}。请换备用模型。",
@@ -57,7 +63,7 @@ MESSAGES = {
 
 
 class WatchConfig:
-    """Immutable runtime settings loaded once from environment and CLI args."""
+    """Transport settings and the pane bindings checked before delivery."""
 
     def __init__(self, project: str, run_mode: str, cycle_mode: str) -> None:
         self.host = os.environ.get("HERD_BOARD_HOST", "").strip()
@@ -65,6 +71,7 @@ class WatchConfig:
         self.root = os.environ.get("HERD_ROOT", "~/herd")
         self.interval = int(os.environ.get("HERD_INTERVAL", "20"))
         self.deny = {s.strip() for s in os.environ.get("HERD_DENY_PANES", "").split(",") if s.strip()}
+        self.bindings: dict[str, list[str]] = {}
         self.quota_re = re.compile(os.environ.get("HERD_QUOTA_RE", DEFAULT_QUOTA_RE), re.IGNORECASE)
         self.lang = os.environ.get("HERD_LANG", "en").lower()[:2]
         self.msg = MESSAGES.get(self.lang)
@@ -150,19 +157,32 @@ def hc_address(machine: str | None, target: str) -> str:
     return f"{machine}/{target}"
 
 
-def parse_hc_status(out: str) -> str:
+def parse_hc_status(out: str, cfg: WatchConfig, target: str) -> str:
     try:
         data = json.loads(out)
     except json.JSONDecodeError:
         return "unknown"
-    if data.get("state") == "exited":
-        return "exited"
+    match data:
+        case {"address": str(address), "state": str()} if address:
+            if address in cfg.deny:
+                return "denied"
+            tags = cfg.bindings.get(target)
+            if tags and (address != target or (data.get("argv") or [])[3:6] != tags):
+                return "denied"
+            return terminal_status(data)
+    return "unknown"
+
+
+def terminal_status(data: dict) -> str:
+    if data["state"] != "live":
+        return data["state"]
+    program = (data.get("foreground") or {}).get("name")
+    if program in {"zsh", "bash", "sh", "fish"}:
+        return "denied"
     status = data.get("status")
-    if isinstance(status, dict) and status.get("state"):
-        return str(status["state"])
-    if isinstance(status, str) and status:
-        return status
-    return "idle"
+    if isinstance(status, dict):
+        return status.get("state", "unknown")
+    return status or ("idle" if program else "starting")
 
 
 def parse_herdr_status(out: str) -> str:
@@ -177,7 +197,7 @@ def parse_herdr_status(out: str) -> str:
 def get_agent_status(cfg: WatchConfig, machine: str | None, target: str) -> str:
     if cfg.backend == "hc":
         rc, out, _ = run_cmd([cfg.hc_bin, "get", "--json", hc_address(machine, target)], timeout=30)
-        return "missing" if rc != 0 else parse_hc_status(out)
+        return "missing" if rc != 0 else parse_hc_status(out, cfg, target)
     prefix = [cfg.herdr_bin] + ([] if machine in (None, "", "local") else ["--machine", machine])
     rc, out, _ = run_cmd(prefix + ["agent", "get", target], timeout=30)
     return "missing" if rc != 0 else parse_herdr_status(out)
@@ -192,23 +212,39 @@ def dispatch_prompt(cfg: WatchConfig, machine: str | None, target: str, text: st
     return run_cmd(prefix + ["agent", "prompt", target, text], timeout=90)
 
 
-def send_prompt(cfg: WatchConfig, machine: str | None, target: str, text: str) -> str:
-    """Return 'ok', 'denied', 'blocked', 'missing', 'exited', or 'err:...'."""
+def send_failure(raw: str) -> str:
+    # A timeout or broken connection can follow a successful paste. Only hc knows it typed nothing.
+    try:
+        error = json.loads(raw)["error"]
+    except (ValueError, KeyError, TypeError):
+        return f"err:{raw[:150]}"
+    if isinstance(error, dict) and "nothing was typed" in str(error.get("hint")):
+        if error.get("kind") == "blocked":
+            return "blocked"
+        if error.get("kind") == "unavailable" and "still starting" in str(error.get("message")):
+            return "starting"
+    return f"err:{raw[:150]}"
+
+
+def send_prompt(cfg: WatchConfig, machine: str | None, target: str, text: str, logs: list[str]) -> str:
     if not target:
         return "missing"
-    if target in cfg.deny:
+    if target in cfg.deny or hc_address(machine, target) in cfg.deny:
         return "denied"
     if cfg.run_mode == "dry_run":
-        return "dry"
+        logs.append(format_log(f"DRY would prompt {machine or 'local'}:{target}: {text}"))
+        return "ok"
     st = get_agent_status(cfg, machine, target)
-    if st in ("blocked", "missing", "exited"):
+    if st not in ("idle", "done"):
         return st
     rc, out, err = dispatch_prompt(cfg, machine, target, text)
-    return "ok" if rc == 0 else f"err:{(err or out)[:150]}"
+    return "ok" if rc == 0 else send_failure(err or out)
 
 
 def read_pane_text(cfg: WatchConfig, machine: str | None, target: str) -> str | None:
     if cfg.backend == "hc":
+        if get_agent_status(cfg, machine, target) in {"denied", "missing", "unknown"}:
+            return None
         addr = hc_address(machine, target)
         rc, out, _ = run_cmd([cfg.hc_bin, "read", "--lines", "60", addr], timeout=30)
         if rc != 0:
@@ -221,30 +257,37 @@ def read_pane_text(cfg: WatchConfig, machine: str | None, target: str) -> str | 
     return out if rc == 0 else None
 
 
-def load_board_json(cfg: WatchConfig, name: str) -> dict | None:
-    rc, out, _ = board_exec(cfg, f"cat {cfg.quoted_path}/{name} 2>/dev/null")
-    if rc != 0 or not out.strip():
-        return None
+def load_board_json(cfg: WatchConfig, name: str) -> dict:
+    # A missing state file means first run. A broken one must not replay old posts.
+    path = f"{cfg.quoted_path}/{name}"
+    rc, out, err = board_exec(cfg, f"if test -e {path}; then cat {path}; else echo '{{}}'; fi")
+    if rc:
+        raise OSError(f"{name}: {err[:100]}")
     try:
         parsed = json.loads(out)
-    except json.JSONDecodeError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{name}: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise TypeError(f"{name}: expected a JSON object")
+    return parsed
 
 
 def save_state(cfg: WatchConfig, state: dict) -> None:
     payload = json.dumps(state, ensure_ascii=False)
     cmd = f"cat > {cfg.quoted_path}/watch.state.json.tmp && mv {cfg.quoted_path}/watch.state.json.tmp {cfg.quoted_path}/watch.state.json"
-    board_exec(cfg, cmd, inp=payload)
+    rc, _, err = board_exec(cfg, cmd, inp=payload)
+    if rc:
+        raise OSError(f"watch.state.json: {err[:100]}")
 
 
 def flush_logs(cfg: WatchConfig, lines: list[str]) -> None:
     if not lines:
         return
     blob = "".join(lines)
-    board_exec(cfg, f"cat >> {cfg.quoted_path}/watch.log", inp=blob)
     if cfg.run_mode == "dry_run":
         sys.stdout.write(blob)
+    else:
+        board_exec(cfg, f"cat >> {cfg.quoted_path}/watch.log", inp=blob)
     lines.clear()
 
 
@@ -256,14 +299,21 @@ def append_alert_record(cfg: WatchConfig, kind: str, key: str, text: str) -> Non
         "text": text,
     }
     line = json.dumps(rec, ensure_ascii=False) + "\n"
-    board_exec(cfg, f"cat >> {cfg.quoted_path}/alerts.jsonl", inp=line)
+    rc, _, err = board_exec(cfg, f"cat >> {cfg.quoted_path}/alerts.jsonl", inp=line)
+    if rc:
+        raise OSError(f"alerts.jsonl: {err[:100]}")
     if cfg.notify_cmd and cfg.run_mode == "live":
         env = dict(os.environ, HERD_ALERT_KEY=key, HERD_ALERT_KIND=kind, HERD_ALERT_TEXT=text)
         run_cmd(["bash", "-c", cfg.notify_cmd], timeout=15, env=env)
 
 
 def find_mentions(text: str, names: set[str] | dict) -> set[str]:
-    """Match word-initial @name (case-insensitive). @all = all; @fix wakes fix-1, fix-2..."""
+    """Addressed posts can quote other @names in the body. Keep group aliases for free-form chat."""
+    if header := HEADER.match(text):
+        # Keep misspellings so the sender gets a missing-recipient alert instead of silence.
+        canonical = {name.lower(): name for name in names}
+        recipients = {token[1:].lower() for token in header[1].split()}
+        return {canonical.get(name, name) for name in recipients}
     found: set[str] = set()
     all_names = list(names)
     for match in re.finditer(r"(?<![A-Za-z0-9_-])@([A-Za-z0-9_-]+)", text):
@@ -283,19 +333,24 @@ def compute_done_members(posts: list[dict], members: dict) -> set[str]:
     """Track each member's current [done] state, revoking when a later post rejects/reworks them."""
     done: set[str] = set()
     for post in posts:
-        author = post.get("agent", "")
-        text = post.get("text", "")
-        low = text.lower()
-        if "[done]" in low and author:
+        author, text = post["agent"], post["text"]
+        if header := HEADER.match(text):
+            tag = header[2].lower()
+            delivered = tag == "done" and "coordinator" in find_mentions(text, members)
+            reopened = tag in ("start", "rework")
+        else:
+            delivered = "[done]" in text.lower()
+            reopened = REWORK_RE.search(text)
+        if delivered:
             done.add(author)
-        if REWORK_RE.search(text):
-            for target in find_mentions(text, members):
-                if target != author:
-                    done.discard(target)
+        if reopened:
+            done.difference_update(find_mentions(text, members) - {author})
     return done
 
 
 def coordinator_mode(cfg: WatchConfig, coord: dict) -> str:
+    if cfg.bindings:
+        return "notify"
     if cfg.coord_mode_override in ("notify", "unattended"):
         return cfg.coord_mode_override
     raw = str(coord.get("mode", "notify")).strip().lower()
@@ -310,11 +365,8 @@ def deliver_to_coordinator(cfg: WatchConfig, coord: dict, kind: str, key: str, t
             return "ok"
         append_alert_record(cfg, kind, key, text)
         logs.append(format_log(f"NOTIFY coordinator {kind}:{key}"))
-        return "ok"
-    res = send_prompt(cfg, coord.get("machine"), coord.get("pane", ""), text)
-    if res == "dry":
-        logs.append(format_log(f"DRY would prompt {coord.get('machine') or 'local'}:{coord.get('pane')}: {text}"))
-        return "ok"
+        return "notify"
+    res = send_prompt(cfg, coord.get("machine"), coord.get("pane", ""), text, logs)
     if res == "denied":
         logs.append(format_log(f"DENY refuse prompt to {coord.get('pane')}"))
     return res
@@ -325,15 +377,18 @@ def format_log(msg: str) -> str:
 
 
 def notify_member(cfg: WatchConfig, name: str, post: dict, members: dict, coord: dict, logs: list[str]) -> str:
-    msg = cfg.msg["wake"].format(seq=post["seq"], agent=post["agent"], text=post["text"][:80])
+    if name not in members:
+        return "missing"
+    summary = " ".join(post["text"].split())[:80]
+    msg = cfg.msg["wake"].format(seq=post["seq"], agent=post["agent"], text=summary)
     if name == "coordinator":
         return deliver_to_coordinator(cfg, coord, "mention", f"#{post['seq']}", msg, logs)
     member = members[name]
+    header = HEADER.match(post["text"])
+    kind = "start" if "argv" in member and header and header[2].lower() == "start" else "read"
+    msg += " | " + cfg.msg[kind].format(name=name)
     target = member.get("agent", name)
-    res = send_prompt(cfg, member.get("machine"), target, msg)
-    if res == "dry":
-        logs.append(format_log(f"DRY would prompt {member.get('machine') or 'local'}:{target}: {msg}"))
-        return "ok"
+    res = "denied" if name in cfg.deny else send_prompt(cfg, member.get("machine"), target, msg, logs)
     if res == "denied":
         logs.append(format_log(f"DENY refuse prompt to {target}"))
     return res
@@ -341,46 +396,55 @@ def notify_member(cfg: WatchConfig, name: str, post: dict, members: dict, coord:
 
 def process_mentions(cfg: WatchConfig, posts: list[dict], members: dict, coord: dict, state: dict, logs: list[str]) -> None:
     notified = state.setdefault("notified", {})
-    blocked_logged = state.setdefault("blocked_logged", {})
+    failed = state.setdefault("failed", {})
+    pending = {}
     cursor = state.get("cursor", 0)
+    next_cursor = posts[-1]["seq"] if posts else 0
     for post in posts:
         if post["seq"] <= cursor:
             continue
         for name in sorted(find_mentions(post["text"], members)):
             key = f"{post['seq']}:{name}"
-            if name == post["agent"] or key in notified:
+            if name == post["agent"] or key in notified or key in failed:
                 continue
             res = notify_member(cfg, name, post, members, coord, logs)
-            record_delivery(name, post["seq"], key, res, notified, blocked_logged, logs)
-    pending = [int(k.split(":")[0]) for k in blocked_logged if k not in notified]
-    top = posts[-1]["seq"] if posts else 0
-    state["cursor"] = (min(pending) - 1) if pending else top
+            if res in DEFER:
+                pending[key] = res
+                next_cursor = min(next_cursor, post["seq"] - 1)
+            record_delivery(cfg, name, post["seq"], key, res, state, logs)
+    state["blocked_logged"] = pending
+    state["cursor"] = next_cursor
 
 
-def record_delivery(name: str, seq: int, key: str, res: str, notified: dict, blocked_logged: dict, logs: list[str]) -> None:
-    if res == "ok":
-        notified[key] = 1
-        logs.append(format_log(f"WAKE {name} for #{seq}"))
-    elif res == "blocked":
-        if key not in blocked_logged:
-            blocked_logged[key] = 1
-            logs.append(format_log(f"SKIP {name} blocked, #{seq} pending"))
+def record_delivery(cfg: WatchConfig, name: str, seq: int, key: str, res: str, state: dict, logs: list[str]) -> None:
+    if res in {"ok", "notify"}:
+        state["notified"][key] = res
+        if res == "ok":
+            logs.append(format_log(f"WAKE {name} for #{seq}"))
+    elif res in DEFER:
+        if state.get("blocked_logged", {}).get(key) != res:
+            logs.append(format_log(f"SKIP {name} {res}, #{seq} pending"))
     else:
-        logs.append(format_log(f"FAIL wake {name} #{seq}: {res}"))
+        state["failed"][key] = "unknown" if res.startswith("err:") else res
+        text = f"FAIL wake {name} #{seq}: {res}"
+        logs.append(format_log(text))
+        if cfg.run_mode == "live":
+            append_alert_record(cfg, "delivery", key, text)
 
 
 def fire_alert(cfg: WatchConfig, coord: dict, alerts: dict, kind: str, key: str, text: str, logs: list[str]) -> None:
     if key in alerts:
         return
     res = deliver_to_coordinator(cfg, coord, kind, key, text, logs)
-    if res == "ok":
+    if res in {"ok", "notify"}:
         alerts[key] = 1
         logs.append(format_log(f"ALERT coordinator {key}"))
-    elif res == "blocked":
+    elif res in DEFER:
         if f"b:{key}" not in alerts:
-            logs.append(format_log(f"ALERT {key} deferred: coordinator blocked"))
+            logs.append(format_log(f"ALERT {key} deferred: coordinator {res}"))
         alerts[f"b:{key}"] = 1
     else:
+        alerts[key] = res
         logs.append(format_log(f"ALERT {key} fail: {res}"))
 
 
@@ -424,12 +488,35 @@ def check_quota(cfg: WatchConfig, members: dict, coord: dict, state: dict, logs:
     alerts = state.setdefault("alerts", {})
     for name, member in members.items():
         key = f"quota:{name}"
-        if member.get("wake_only") or key in alerts:
+        if member.get("wake_only") or key in alerts or name in cfg.deny:
             continue
         out = read_pane_text(cfg, member.get("machine"), member.get("agent", name))
         hit = find_quota_hit(cfg, out) if out is not None else None
         if hit:
             fire_alert(cfg, coord, alerts, "quota", key, cfg.msg["quota"].format(name=name, line=hit), logs)
+
+
+def bind_members(cfg: WatchConfig, roster: dict) -> dict:
+    coord = roster.get("coordinator", {})
+    members = dict(roster.get("members", {}))
+    terminal = roster.get("terminal")
+    cfg.bindings = {}
+    for name, member in members.items():
+        if "argv" not in member:
+            continue
+        if not all((coord.get("pane"), terminal, member.get("agent"))):
+            raise ValueError("unbound workers: run herd-layout <project> --apply before dispatch")
+        cfg.bindings[member["agent"]] = [
+            f"HERD_MAIN={coord['pane']}", f"HERD_PROJECT={os.path.realpath(cfg.path)}", f"HERD_MEMBER={name}",
+        ]
+    if terminal:
+        cfg.deny.add(terminal)
+    notify = coordinator_mode(cfg, coord) == "notify"
+    if notify or terminal:
+        cfg.deny.update([coord.get("pane", ""), os.getenv("HC_TERMINAL_ID", ""), os.getenv("HERD_MAIN", "")])
+    if notify or coord.get("pane"):
+        members.setdefault("coordinator", {"machine": coord.get("machine"), "agent": coord.get("pane", ""), "wake_only": True})
+    return members
 
 
 def tick(cfg: WatchConfig, state: dict, logs: list[str]) -> None:
@@ -438,10 +525,7 @@ def tick(cfg: WatchConfig, state: dict, logs: list[str]) -> None:
         logs.append(format_log("WARN roster.json missing/invalid"))
         return
     coord = roster.get("coordinator", {})
-    members = dict(roster.get("members", {}))
-    if coord.get("pane") or coordinator_mode(cfg, coord) == "notify":
-        members.setdefault("coordinator", {"machine": coord.get("machine"), "agent": coord.get("pane", ""), "wake_only": True})
-
+    members = bind_members(cfg, roster)
     rc, out, err = board_exec(cfg, f"{cfg.quoted_read} {cfg.quoted_path} --json")
     if rc != 0:
         logs.append(format_log(f"WARN herd-read failed rc={rc} {err[:100]}"))
@@ -485,8 +569,11 @@ def run_watch_loop(cfg: WatchConfig, state: dict, logs: list[str]) -> None:
     while True:
         try:
             tick(cfg, state, logs)
-            save_state(cfg, state)
-        except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError) as exc:
+            if cfg.run_mode == "live":
+                save_state(cfg, state)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            if cfg.cycle_mode == "once":
+                raise
             logs.append(format_log(f"ERROR {type(exc).__name__}: {exc}"))
         flush_logs(cfg, logs)
         if cfg.cycle_mode == "once":
@@ -504,9 +591,13 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(cfg.path + "\n")
         return 0
     logs = [startup_banner(cfg)]
-    flush_logs(cfg, logs)
-    state = load_board_json(cfg, "watch.state.json") or {}
-    run_watch_loop(cfg, state, logs)
+    try:
+        state = load_board_json(cfg, "watch.state.json")
+        flush_logs(cfg, logs)
+        run_watch_loop(cfg, state, logs)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.stderr.write(f"herd-watchd.py: {exc}\n")
+        return 1
     return 0
 
 

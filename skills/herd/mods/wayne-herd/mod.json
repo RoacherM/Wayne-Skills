@@ -1,0 +1,13 @@
+{
+  "place": "none",
+  "title": "Herd 通信",
+  "overlay": { "kind": "dialog", "width": 812, "height": 568 },
+  "palette": [
+    {
+      "title": "Herd: 通信记录",
+      "command": "mod.open",
+      "args": { "name": "wayne-herd" },
+      "words": "herd routes messages board agents 公告板 协作 路由 通信"
+    }
+  ]
+}

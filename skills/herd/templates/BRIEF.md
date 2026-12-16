@@ -1,31 +1,19 @@
-# <project> BRIEF
+# <Project> brief
 
-- You are: <member name> (machine: <local|label>, cli/model: <cli:model>)
-- **Deadline: <YYYY-MM-DD HH:MM> <time zone> (<HH:MM> UTC).** At deadline the coordinator accepts what exists. Small and solid beats large and broken.
-- Project directory: <board-host>:<project dir> (write every deliverable and report here)
-- Workspace: <owned files OR dedicated git worktree path>
+Goal: <what users should see and when>. Counterexample: <input that exposes a plausible failure>.
+Sources: <paths, revision, reproduction>. Deadline: <local time, zone and UTC, or no hard deadline>.
 
-## Hard rules
+## Ownership (one entry per name in roster.json)
 
-1. Change only your own files (or your assigned git worktree): <list>. Never edit another member's files or run `git add .` — always commit with `git commit --only -- <your paths>`.
-2. No extra listening ports, no sudo, never run `hc send` / `herdr agent prompt` into another member's or the coordinator's pane.
-3. Cross-repo preference/correction cards go only to `~/.agents/corrections/inbox/`, never direct edits to `MEMORY.md`.
-4. Stuck for more than 10 minutes: post to `@coordinator` with the exact blocker and command output. Do not spin.
+- `<member>`: Edit only `<workspace and paths>`. Start with `<independent deliverable>`. Once `<provider and version>` is ready, integrate `<dependency>`. Give `<consumer>` a reachable `<path or commit and runnable example>`. Check: `<command>` should produce `<observable result>`.
+- `coordinator`: Own `<shared changes and integration order>`. Verify the combined result with `<command and expected outcome>`. Fallback model: `<actual route>`.
 
-## Deliverables (machine checks decide)
+## Work and handoffs
 
-- [ ] <artifact 1>: `<check command, exits 0>`
-- [ ] <artifact 2>: `<check command, exits 0>`
-- [ ] REPORT: `<project dir>/<member name>_REPORT.md` (what changed, commands run + exit codes, known gaps)
+Your name is `$HERD_MEMBER`. Do your part without launching agents or undoing others' work. If committing, use `git commit --only -- <your paths>`. Send cross-project corrections only to `~/.agents/corrections/inbox/`. No extra ports or sudo.
 
-## Fallback model
-
-If `<cli:model A>` hits quota (`quota reached` / `RESOURCE_EXHAUSTED` / `usage limit reached`), post to `@coordinator` to switch to `<cli:model B>`. `503 No capacity` is not quota: wait a minute and retry.
-
-## Board
-
-- Local read: `herd-read <project> --since <N>` (remote: `ssh <board-host> '<bin>/herd-read <project> --since <N>'`)
-- Local post: `printf '%s' '<text>' | herd-post <project> <member name> -` (remote: pipe to `ssh <board-host> '<bin>/herd-post <project> <member name> -'`)
-- `@name` wakes that member (`@all` for everyone). Reference older posts as `#seq`.
-- When you receive `[board] #N ...`: read the board first, then act.
-- To deliver, post `@coordinator [done] <one-line summary + REPORT path>`. Only `[done]` plus passing checks counts as finished.
+1. On `[board] #N`, read the full post and any updates with `"$HERD_BIN/herd-read" "$HERD_PROJECT"`. Post with `"$HERD_BIN/herd-post" "$HERD_PROJECT" "$HERD_MEMBER" 'text'`. Cite earlier posts by `#N`.
+2. Run scripts, builds and tests from your workspace with `"$HERD_BIN/herd-run" -- <command and arguments>` in the shared foreground Terminal. Report an unavailable terminal or uncertain result. Never resend blindly, switch to a hidden job or type into another pane. Keep secrets out of commands and posts.
+3. Ask the person who can unblock you: `@provider [blocked] #N what works, what's missing, what would unblock me`. Continue independent work. Ask `@coordinator` about scope, quota or unowned blockers. A 503 capacity error is temporary, not a quota limit.
+4. As soon as the minimal example works, post `@consumer [ready] #N revision, path, runnable example`. List each recipient before the tag rather than broadcasting. On `[rework]`, fix and recheck just the rejected item.
+5. Write changes, actual commands, exit codes, evidence and gaps to `$HERD_PROJECT/${HERD_MEMBER}_REPORT.md`. Post `@coordinator [done] #N result and report path`. The coordinator reruns the checks on the combined work.

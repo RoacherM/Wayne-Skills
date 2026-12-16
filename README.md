@@ -8,8 +8,8 @@
 |---|---|---|
 | `terminal-diagrams` | 用户在终端里读回复时，agent 不发 ```mermaid 源码，而是用 `mmd2txt` 渲染成框线字符图再贴 | [`mmd2txt`](https://github.com/RoacherM/mmd2txt)，`npm install -g github:RoacherM/mmd2txt` |
 | `ub-mode` | 写代码、改代码时用三件外部量具打分（`crapper` 复杂度×覆盖率 CRAP < 10、`dryer` 结构重复、`mutator` 变异测试）加本地跨语言静态门禁 `ub check`（Python/JS/TS/Rust 测试诚实度与静默空返回兜底）。上游三件套是 Uncle Bob 的 [crapper](https://github.com/unclebob/crapper) / [dryer](https://github.com/unclebob/dryer) / [mutator](https://github.com/unclebob/mutator)（0BSD），原样内置在 `skills/ub-mode/tools/`（`vendor.sh` 可直接同步上游）；`check` 独立放在 `skills/ub-mode/check/`，`scripts/ub` 共用 `~/.cache/ub-mode` 里的单一 uv Python 环境并附带 Python `.venv` 预检 | [uv](https://docs.astral.sh/uv/)、Python 3.11–3.14（uv 会自己下载） |
-| `herdr` | 在 Herdr 里控制分屏、终端和 Agent。先判断环境：Herdr.app（`herdr-app` + `hc`）走 `references/herdr-app.md` 里的分屏开发流程（日常左 1 + 右 2，按需加开 Reviewer）；终端版 `herdr` 走 `herdr --skill` 的官方说明 | Herdr.app 或 herdr |
-| `herd` | 多 Agent 并行编排与跨机/跨 CLI 协同（2+ Worker 并行、跨机如 `cpu2`、多模型擂台、无人值守长任务）：开工前并发试探本机/远端 7 个编码 CLI（`agy` / `claude` / `codex` / `pi` / `epi` / `droid` / `grok`），用 `fcntl.flock` 保护的 `board.jsonl` + `BRIEF.md` + `roster.json` 分工，由 `herd-watchd.py` 在 `Herdr.app`（`hc` 默认，支持 `coordinator.mode=notify` 不打断左屏输入）或旧版 `herdr` 上做 `@mention` 唤醒、`blocked` 延迟补发、打回重做追踪与截止/冷场/额度巡检。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；Herdr.app（`hc`）或 `herdr` |
+| [`herdr`](skills/herdr/SKILL.md) | 操作分屏和终端。在 Herdr.app 里让 Agent 用右下角的 Terminal 跑脚本、测试和构建，可以直接看输出、退出码和历史 | Herdr.app + 同仓 `herd`；旧终端版用 `herdr --skill` |
+| [`herd`](skills/herd/SKILL.md) | 协调多个 Agent。原对话在左，右侧按分工竖排，共用底部 Terminal。公告板记录派工、求助、交接、打回和交付，支持跨机协作。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；自动分屏需要本机 Herdr.app、`hc` 和 zsh |
 | `implicit-state-machines` | 原样一句提示词：找出应用里所有隐式状态机，选同时提升 UX、DX、AX 且不破坏现有功能的方案 | 无 |
 | `deslop` | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
 | [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
@@ -17,6 +17,21 @@
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
 | [`data-ui`](skills/data-ui/SKILL.md)（仅仓库） | 保留 HTML 报表和媒体 A/B 质检模板、离线打包、浏览器验收、截图对比和基于 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的音频波形控件 | Node.js ≥ 22、Chrome，提取波形需 ffmpeg |
+
+## 在 Herdr.app 查看 Herd 通信
+
+在主会话里说「用 herd，右边一人做回放器，一人准备音频样例，脚本放下面跑」。只想看测试过程，直接说「在右边跑 npm test，不开 Agent」。分屏和派工不依赖 Mod。
+
+要看通信记录，可单独安装 [Herd 通信](skills/herd/mods/wayne-herd/) 到 Herdr.app。`sync` 不改 Herdr 配置。首次安装在仓库根目录运行以下命令，目标已存在时先核对版本，不覆盖：
+
+```sh
+dest="$HOME/.config/herdr-app/mods/wayne-herd"
+test ! -e "$dest" && test ! -L "$dest" &&
+  cp -R skills/herd/mods/wayne-herd "$dest" &&
+  herdr-app check "$dest"
+```
+
+按 `⌘⇧P` 搜「Herd: 通信记录」。面板按当前页选择项目，也可以打开旧项目目录。点一条记录看原文和每个收件人的派送状态。**已发出不等于已读**。面板只读本地花名册、公告板和回执，无需额外服务，不采集各自的会话。
 
 ## pstack 用法
 
