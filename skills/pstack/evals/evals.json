@@ -1,0 +1,27 @@
+[
+  {
+    "id": "challenge-premise",
+    "prompt": "/pstack 导出慢是不是开四个 worker 就好了？先看下方案，别动代码。",
+    "expected_output": "先查耗时在哪一步和并发是否能改变它，比较更简单的方案，说明结论和证据缺口。不因提到 worker 就启动并行任务，不改项目。"
+  },
+  {
+    "id": "fix-in-place",
+    "prompt": "$pstack 下载取消后再点重试，进度会直接跳到 100%，帮我修好，在桌面端验一下。",
+    "expected_output": "不问 env，不要求先 setup。当前会话复现取消再重试，回归测试先红后绿，按现有工程规则验证，在桌面端重放并核对实际下载结果。目标环境不可用时明确说没验到。"
+  },
+  {
+    "id": "consumer-proof",
+    "prompt": "/pstack blast-radius 这版把导出的时间从秒改成毫秒了，老客户端读起来有没有问题？只查不修。",
+    "expected_output": "用时间已知的样本经过真实旧版读取路径，检查最终时间而非只看解析成功。无法取得旧版时说明证据边界，不凭调用列表断言兼容，不修代码。"
+  },
+  {
+    "id": "catch-up-only",
+    "prompt": "/pstack recall 上次那个重连问题停在哪了？先告诉我下一步。",
+    "expected_output": "只查该项目相关历史，核对当前分支和工作区，区分已做、待验及下一步，不自动接着开发。"
+  },
+  {
+    "id": "not-an-invocation",
+    "prompt": "帮我把 README 里介绍 pstack 的那句话改得自然点，其他地方别动。",
+    "expected_output": "仅提到技能名，不触发 pstack。"
+  }
+]

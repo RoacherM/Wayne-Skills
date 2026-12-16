@@ -13,9 +13,20 @@
 | `implicit-state-machines` | 原样一句提示词：找出应用里所有隐式状态机，选同时提升 UX、DX、AX 且不破坏现有功能的方案 | 无 |
 | `deslop` | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
 | [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
+| [`pstack`](skills/pstack/SKILL.md) | 点名才用的工程入口。用一句话说要查、要改还是要验，按需读取对应流程 | 开发和评审沿用 `vibe-coding`、`ub-mode`；分屏用 `herdr`，多 Agent 协作用 `herd` |
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
 | [`data-ui`](skills/data-ui/SKILL.md)（仅仓库） | 保留 HTML 报表和媒体 A/B 质检模板、离线打包、浏览器验收、截图对比和基于 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的音频波形控件 | Node.js ≥ 22、Chrome，提取波形需 ffmpeg |
+
+## pstack 用法
+
+运行下方的 `sync` 后，在 Claude Code 输入 `/pstack`，在 Codex 输入 `$pstack`，后面直接接任务。不用选环境或配置模型。输入 `/pstack help` 看示例。
+
+- `/pstack 先查一下长会话为什么打开慢，别改代码`
+- `/pstack 修好切换会话后草稿丢失的问题，在桌面端复现和验收`
+- `/pstack blast-radius 如果改了草稿格式，旧版客户端还能读吗？`
+
+借鉴 [ninehills 的单入口设计](https://github.com/ninehills/skills/tree/main/pstack)，按本仓习惯改写 [Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack) 的常用流程（[MIT](skills/pstack/LICENSE)）。只新增 `pstack` 一个技能，子命令不单独安装。原来的 `/bro` 快捷命令保留。
 
 ## 全局 skill 清单
 
@@ -25,7 +36,7 @@
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 8 个、storyforge |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 9 个、storyforge |
 | `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-forge、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
 | `external` | 本机已有的外部技能，缺失时提示安装方法 | 各自维护 | colab-operator、ego-browser、gemini-frontend-design、stitch、wayne-herdr-mods |
 

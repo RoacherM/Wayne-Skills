@@ -104,6 +104,21 @@ test('the repo manifest only links skills that exist in the repo', () => {
   }
 });
 
+test('sync exposes pstack as one local skill and only downloads bro from upstream pstack', () => {
+  const home = fresh();
+  mkdirSync(join(home, '.claude'));
+  const downloads = [];
+  sync(home, readManifest(), {
+    installRemote: (source, names) => {
+      if (source.includes('pstack')) downloads.push(...names);
+    },
+  });
+  assert.deepEqual(downloads, ['bro']);
+  assert.equal(readlinkSync(join(home, '.agents/skills/pstack')), join(REPO, 'skills/pstack'));
+  const files = readdirSync(join(home, '.claude/skills/pstack'), { recursive: true });
+  assert.deepEqual(files.filter((file) => file.endsWith('SKILL.md')), ['SKILL.md']);
+});
+
 test('sync repairs skill-forge links and leaves skill-creator to the Codex built-in', () => {
   const home = fresh();
   const name = 'skill-forge';

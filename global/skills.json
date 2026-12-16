@@ -5,6 +5,7 @@
     "herdr": "skills/herdr",
     "implicit-state-machines": "skills/implicit-state-machines",
     "nowledge-mem": "skills/nowledge-mem",
+    "pstack": "skills/pstack",
     "terminal-diagrams": "skills/terminal-diagrams",
     "ub-mode": "skills/ub-mode",
     "vibe-coding": "skills/vibe-coding",
