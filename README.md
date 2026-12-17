@@ -90,7 +90,7 @@ node $W update          # 重新拉 remote 类 skill；也可只写几个名字
 
 `bash global/link.sh` 将规则复制到 `~/.agents/`，再把本机 Amp（`~/.config/amp/AGENTS.md`）、Claude Code、Codex、Pi、Factory Droid、Grok 和 Gemini 的指令入口链接到同一份 `AGENTS.md`。修改源文件后重新运行，另开会话读取新规则。脚本不修改云端设置。
 
-- [`global/AGENTS.md`](global/AGENTS.md) 是已接入的本机会话共用的规则，分为协作、代码、交付和学习四节。纠错时记录实际发生的事，单独写下对原因的推断，再根据后续反馈修正。
+- [`global/AGENTS.md`](global/AGENTS.md) 是本机各 Agent 共用的工程与协作原则，涵盖目标理解、设计、执行、验证和协作。
 - [`global/MEMORY.md`](global/MEMORY.md)（拷到 `~/.agents/MEMORY.md`，按需读取）：按 `界面与原型 / 编码与验证 / 文档与沟通 / 环境与配额` 四节沉淀个人工作习惯与跨项目历史纠偏记录，避免常驻规则越积越重。
 - **多 Agent 并行无锁纠偏收件箱**（[`global/corrections/`](global/corrections/)）：各分屏/业务仓遇到跨仓纠偏时，只往 `~/.agents/corrections/inbox/<时间>-<slug>-<pid>.md` 投递独立卡片，不越界直改 `MEMORY.md`；统一用 `wayne-skills inbox [--apply]` 加锁去重合入 `global/MEMORY.md` 与 `~/.agents/MEMORY.md` 并归档至 `promoted/`（`AGENTS.md` 与 `vibe-coding` 卡片保留待人工审阅）。
 
