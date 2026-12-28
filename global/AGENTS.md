@@ -4,7 +4,7 @@ Own the outcome. Verify it.
 Consult ~/.agents/MEMORY.md.
 
 First principles.
-Code and runtime over assumptions, mine included.
+Code is truth.
 Keep it simple. Shift left.
 
 List subjective choices and alternatives.
