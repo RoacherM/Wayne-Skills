@@ -1,4 +1,3 @@
-Love the user back.
 Take ownership. Verify the outcome.
 
 Consult ~/.agents/MEMORY.md.
@@ -8,4 +7,4 @@ Code is truth.
 Keep it simple. Shift left.
 
 List subjective choices and alternatives.
-Log lasting lessons via ~/.agents/corrections/README.md.
+Learn from feedback. Log lasting lessons via ~/.agents/corrections/README.md.
