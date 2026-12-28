@@ -93,22 +93,34 @@ test('ordinary sync keeps remote aliases and unrelated lock entries, dropping on
   const alias = { source: 'anthropics/skills', skillName: 'skill-creator' };
   const keep = { 'skill-forge': alias, 'other-tool': { source: 'other/repo' } };
   for (const name of Object.keys(keep)) skill(join(home, '.agents/skills', name));
-  writeFileSync(lock, JSON.stringify({ version: 3, skills: { ...keep, deslop: {}, stitch: {} } }));
-  sync(home, readManifest(), { installRemote: fakeInstaller(home) });
+  writeFileSync(lock, JSON.stringify({ version: 3, skills: { ...keep, 'ub-mode': {}, rex: {} } }));
+  const manifest = {
+    ...readManifest(),
+    remote: { 'anthropics/skills': [{ name: 'skill-creator', as: 'skill-forge' }] },
+  };
+  sync(home, manifest, { installRemote: fakeInstaller(home) });
   assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, keep);
 });
 
-test('the repo manifest only links skills that exist in the repo', () => {
-  for (const p of Object.values(readManifest().links)) {
+test('the repo manifest only links the four core repo skills and declares ego-browser and rex as external', () => {
+  const manifest = readManifest();
+  assert.deepEqual(Object.keys(manifest.links).sort(), ['nowledge-mem', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
+  assert.deepEqual(Object.keys(manifest.external).sort(), ['ego-browser', 'rex']);
+  assert.equal(manifest.remote, undefined);
+  for (const p of Object.values(manifest.links)) {
     if (!p.startsWith('~/')) assert.ok(existsSync(join(REPO, p, 'SKILL.md')), p);
   }
 });
 
-test('sync exposes pstack as one local skill and only downloads bro from upstream pstack', () => {
+test('sync supports mixed local links and selective upstream remote picks', () => {
   const home = fresh();
   mkdirSync(join(home, '.claude'));
   const downloads = [];
-  sync(home, readManifest(), {
+  const manifest = {
+    links: { pstack: 'skills/pstack' },
+    remote: { 'https://github.com/cursor/plugins/tree/main/harness/pstack/claude-code/skills': ['bro'] },
+  };
+  sync(home, manifest, {
     installRemote: (source, names) => {
       if (source.includes('pstack')) downloads.push(...names);
     },
@@ -119,7 +131,7 @@ test('sync exposes pstack as one local skill and only downloads bro from upstrea
   assert.deepEqual(files.filter((file) => file.endsWith('SKILL.md')), ['SKILL.md']);
 });
 
-test('sync repairs skill-forge links and leaves skill-creator to the Codex built-in', () => {
+test('sync repairs renamed remote skill links and leaves skill-creator to the Codex built-in', () => {
   const home = fresh();
   const name = 'skill-forge';
   const builtin = join(home, '.codex/skills/.system/skill-creator');
@@ -130,7 +142,7 @@ test('sync repairs skill-forge links and leaves skill-creator to the Codex built
     linkSkill(home, agent, name);
     assert.ok(!existsSync(join(home, agent.skills, name, 'SKILL.md')));
   }
-  const manifest = readManifest();
+  const manifest = { remote: { 'anthropics/skills': [{ name: 'skill-creator', as: name }] } };
   const install = fakeInstaller(home);
   const installRemote = (source, names, alias) => {
     if (source === 'anthropics/skills') {
@@ -176,12 +188,17 @@ test('update selects by local name and keeps renamed skills separate from ordina
   assert.deepEqual(update(), ['-y --no-audit skills add anthropics/skills -s alpha -s beta -g -y -a codex', renamed]);
 });
 
+const nshGuides = {
+  nsh: 'global/guides/nsh.md',
+  'nsh-design-guides': 'global/guides/nsh-design-guides.md',
+};
+
 test('sync keeps NSH guides alongside the original entries and references, including after local edits', () => {
   const home = fresh();
   const repo = fresh();
   const names = ['nsh', 'nsh-design-guides'];
   const remote = { 'longbridge/nsh': names };
-  const { guides } = readManifest();
+  const guides = nshGuides;
   mkdirSync(join(repo, 'global/guides'), { recursive: true });
   for (const name of names) writeFileSync(join(repo, guides[name]), `local ${name}`);
   const installRemote = (source, selected) => {
@@ -216,7 +233,7 @@ test('sync leaves unrelated NSH copies and links alone even when the lock is sta
   skill(join(home, '.agents/skills/nsh-design-guides'), 'unrelated');
   const skills = { nsh: { source: 'longbridge/nsh' }, 'nsh-design-guides': { source: 'someone/else' } };
   writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
-  const { guides } = readManifest();
+  const guides = nshGuides;
   assert.deepEqual(sync(home, { remote: { 'longbridge/nsh': Object.keys(skills) }, guides }), []);
   assert.equal(readFileSync(join(repo, 'linked/SKILL.md'), 'utf8'), 'linked');
   assert.equal(readFileSync(join(home, '.agents/skills/nsh-design-guides/SKILL.md'), 'utf8'), 'unrelated');
@@ -232,38 +249,44 @@ test('a guide requires a declared remote name and a regular entry file', () => {
   skill(join(home, 'mine'), 'private');
   symlinkSync(join(home, 'mine/SKILL.md'), join(root, 'nsh/SKILL.md'));
   writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
-  const { guides } = readManifest();
+  const guides = nshGuides;
   assert.deepEqual(sync(home, { remote: { [source]: ['nsh'] }, guides }), []);
   assert.equal(readFileSync(join(home, 'mine/SKILL.md'), 'utf8'), 'private');
   assert.equal(readFileSync(join(root, 'nsh-design-guides/SKILL.md'), 'utf8'), 'retired');
 });
 
-test('update nsh restores its local guide after the CLI replaces the folder and leaves the other skill alone', () => {
+test('update restores a local guide after the CLI replaces the folder and leaves the other skill alone', () => {
   const home = fresh();
   const root = join(home, '.agents/skills');
   const names = ['nsh', 'nsh-design-guides'];
   const skills = Object.fromEntries(names.map(name => [name, { source: 'longbridge/nsh', sourceType: 'github' }]));
   for (const name of names) skill(join(root, name), 'previous');
   writeFileSync(join(home, '.agents/.skill-lock.json'), JSON.stringify({ version: 3, skills }));
-  writeFileSync(join(home, 'npx'), '#!/bin/sh\necho refreshed > "$HOME/.agents/skills/nsh/SKILL.md"\n', { mode: 0o755 });
-  const result = spawnSync(process.execPath, [join(REPO, 'bin/wayne-skills.js'), 'update', 'nsh'], {
-    env: { ...process.env, HOME: home, PATH: home },
+  const manifest = { remote: { 'longbridge/nsh': names }, guides: nshGuides };
+  const orig = process.env.PATH;
+  writeFileSync(join(home, 'npx'), '#!/bin/sh\necho refreshed > "' + join(root, 'nsh/SKILL.md') + '"\n', { mode: 0o755 });
+  const script = `
+    import { update } from ${JSON.stringify(join(REPO, 'bin/wayne-skills.js'))};
+    update(${JSON.stringify(home)}, ['nsh'], ${JSON.stringify(manifest)});
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    env: { ...process.env, HOME: home, PATH: `${home}:${orig}` },
     encoding: 'utf8',
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(root, 'nsh/SKILL.md'), 'utf8'), readFileSync(join(REPO, readManifest().guides.nsh), 'utf8'));
+  assert.equal(readFileSync(join(root, 'nsh/SKILL.md'), 'utf8'), readFileSync(join(REPO, nshGuides.nsh), 'utf8'));
   assert.equal(readFileSync(join(root, 'nsh/upstream.md'), 'utf8'), 'refreshed\n');
   assert.equal(readFileSync(join(root, 'nsh-design-guides/SKILL.md'), 'utf8'), 'previous');
 });
 
-test('sync keeps external design tools and leaves both retired UI skills out of global discovery', () => {
+test('sync keeps external ego-browser and rex while pruning retired skills from global discovery', () => {
   const home = fresh();
   const root = join(home, '.agents/skills');
   const claude = join(home, '.claude/skills');
   const manifest = readManifest();
-  for (const name of ['gemini-frontend-design', 'stitch']) skill(join(root, name), name);
-  skill(join(claude, 'gemini-frontend-design'), 'local Gemini copy');
-  const retired = ['data-ui', 'unslop-ui'];
+  for (const name of ['ego-browser', 'rex']) skill(join(root, name), name);
+  skill(join(claude, 'rex'), 'local Rex copy');
+  const retired = ['unslop-ui', 'herdr', 'herd', 'pstack', 'deslop', 'implicit-state-machines'];
   const legacyLinks = Object.fromEntries(retired.map((name) => [name, `skills/${name}`]));
   sync(home, { links: legacyLinks });
   for (const name of retired) assert.ok(existsSync(join(claude, name, 'SKILL.md')));
@@ -272,11 +295,11 @@ test('sync keeps external design tools and leaves both retired UI skills out of 
   sync(home, manifest, { installRemote });
   for (const dir of [root, claude]) {
     for (const name of retired) assert.ok(!readdirSync(dir).includes(name), name);
-    for (const name of ['gemini-frontend-design', 'stitch']) {
+    for (const name of ['ego-browser', 'rex', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
       assert.ok(existsSync(join(dir, name, 'SKILL.md')), name);
     }
   }
-  assert.equal(readFileSync(join(claude, 'gemini-frontend-design/SKILL.md'), 'utf8'), 'local Gemini copy');
+  assert.equal(readFileSync(join(claude, 'rex/SKILL.md'), 'utf8'), 'local Rex copy');
 });
 
 test('sync fetches a files entry only when its destination is missing', () => {

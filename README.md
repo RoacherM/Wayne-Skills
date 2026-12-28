@@ -8,15 +8,14 @@
 |---|---|---|
 | `terminal-diagrams` | 用户在终端里读回复时，agent 不发 ```mermaid 源码，而是用 `mmd2txt` 渲染成框线字符图再贴 | [`mmd2txt`](https://github.com/RoacherM/mmd2txt)，`npm install -g github:RoacherM/mmd2txt` |
 | `ub-mode` | 写代码、改代码时用三件外部量具打分（`crapper` 复杂度×覆盖率 CRAP < 10、`dryer` 结构重复、`mutator` 变异测试）加本地跨语言静态门禁 `ub check`（Python/JS/TS/Rust 测试诚实度与静默空返回兜底）。上游三件套是 Uncle Bob 的 [crapper](https://github.com/unclebob/crapper) / [dryer](https://github.com/unclebob/dryer) / [mutator](https://github.com/unclebob/mutator)（0BSD），原样内置在 `skills/ub-mode/tools/`（`vendor.sh` 可直接同步上游）；`check` 独立放在 `skills/ub-mode/check/`，`scripts/ub` 共用 `~/.cache/ub-mode` 里的单一 uv Python 环境并附带 Python `.venv` 预检 | [uv](https://docs.astral.sh/uv/)、Python 3.11–3.14（uv 会自己下载） |
-| [`herdr`](skills/herdr/SKILL.md) | 操作分屏和终端。在 Herdr.app 里让 Agent 用右下角的 Terminal 跑脚本、测试和构建，可以直接看输出、退出码和历史 | Herdr.app + 同仓 `herd`；旧终端版用 `herdr --skill` |
-| [`herd`](skills/herd/SKILL.md) | 协调多个 Agent。原对话在左，右侧按分工竖排，共用底部 Terminal。公告板记录派工、求助、交接、打回和交付，支持跨机协作。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；自动分屏需要本机 Herdr.app、`hc` 和 zsh |
-| [`implicit-state-machines`](skills/implicit-state-machines/SKILL.md) | 沿指定流程找出卡住、重复执行或丢数据的路径，给出复现步骤和证据。修复后复验正常操作和失败后的恢复过程 | 无 |
-| `deslop` | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
+| [`herdr`](skills/herdr/SKILL.md)（仅仓库） | 操作分屏和终端。在 Herdr.app 里让 Agent 用右下角的 Terminal 跑脚本、测试和构建，可以直接看输出、退出码和历史 | Herdr.app + 同仓 `herd`；旧终端版用 `herdr --skill` |
+| [`herd`](skills/herd/SKILL.md)（仅仓库） | 协调多个 Agent。原对话在左，右侧按分工竖排，共用底部 Terminal。公告板记录派工、求助、交接、打回和交付，支持跨机协作。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；自动分屏需要本机 Herdr.app、`hc` 和 zsh |
+| [`implicit-state-machines`](skills/implicit-state-machines/SKILL.md)（仅仓库） | 沿指定流程找出卡住、重复执行或丢数据的路径，给出复现步骤和证据。修复后复验正常操作和失败后的恢复过程 | 无 |
+| `deslop`（仅仓库） | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
 | [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
-| [`pstack`](skills/pstack/SKILL.md) | 点名才用的工程入口。用一句话说要查、要改还是要验，按需读取对应流程 | 开发和评审沿用 `vibe-coding`、`ub-mode`；分屏用 `herdr`，多 Agent 协作用 `herd` |
+| [`pstack`](skills/pstack/SKILL.md)（仅仓库） | 点名才用的工程入口。用一句话说要查、要改还是要验，按需读取对应流程 | 开发和评审沿用 `vibe-coding`、`ub-mode`；分屏用 `herdr`，多 Agent 协作用 `herd` |
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
-| [`data-ui`](skills/data-ui/SKILL.md)（仅仓库） | 保留 HTML 报表和媒体 A/B 质检模板、离线打包、浏览器验收、截图对比和基于 [elevenlabs/ui](https://github.com/elevenlabs/ui)（MIT）的音频波形控件 | Node.js ≥ 22、Chrome，提取波形需 ffmpeg |
 
 ## 在 Herdr.app 查看 Herd 通信
 
@@ -47,17 +46,13 @@ test ! -e "$dest" && test ! -L "$dest" &&
 
 ## 全局 skill 清单
 
-通用网页设计与改版使用 `gemini-frontend-design`。NSH 应用遵循 `nsh-design-guides`，操作 Stitch 项目使用 `stitch`。
-
-`gemini-frontend-design` 1.0.0 的[可选补丁](global/guides/gemini-frontend-design.patch)取消「正文最多三档字号」，沿用项目的字号体系，保留首屏可读性、桌面和 390×844 手机截图检查。只在技能副本目录对 `SKILL.md` 用 `git apply` 试用，`sync` 不会改写外部技能。
-
-`global/skills.json` 按来源分为三类，另可用 `files` 拉取外部支撑目录。
+`global/skills.json` 默认只保留 6 个日常高频技能（4 个仓库软链 + 2 个本机外部工具），同时支持按需声明 `remote`、`guides` 和 `files`：
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | 本仓库 9 个、storyforge |
-| `remote` | skills CLI 从 GitHub / 网站拷来的副本 | `update` | skill-forge、auday、lark-doc、lark-shared、[NSH](https://nsh.dev) 官方的 nsh 和 nsh-design-guides（开发指南与设计规范，来自 [longbridge/nsh](https://github.com/longbridge/nsh/tree/main/skills)）、[pstack](https://github.com/cursor/plugins/tree/main/pstack) 里的 bro |
-| `external` | 本机已有的外部技能，缺失时提示安装方法 | 各自维护 | colab-operator、ego-browser、gemini-frontend-design、stitch、wayne-herdr-mods |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams` |
+| `external` | 本机应用或 CLI 自带的外部技能，缺失时提示安装命令 | 各自维护 | `ego-browser`（ego-lite）、`rex`（`rex skill setup`） |
+| `remote` / `guides` | skills CLI 从 GitHub / 网站拷来的副本及可选本地指南入口 | `update` | 当前为空（按需添加） |
 
 ```bash
 W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js
@@ -135,7 +130,7 @@ bash global/nowledge/apply.sh --remove   # 卸载 LaunchAgent（日志保留）
 ```bash
 git clone https://github.com/RoacherM/Wayne-Skills ~/Desktop/Projects/sides/wayne-skills && cd ~/Desktop/Projects/sides/wayne-skills
 node bin/wayne-skills.js sync                     # 本仓库的 skill 软链进 ~/.agents/skills，改 SKILL.md 即生效
-npm test                                          # 安装器、Nowledge、doc-lint、data-ui 与统一评审脚本测试（Node ≥ 22；有本机 Chrome / ffmpeg 时跑实机用例）
+npm test                                          # 安装器、Nowledge、doc-lint 与统一评审脚本测试（Node ≥ 22）
 node dev/check-nsh.mjs                            # 用 PATH 中的 nsh 在临时项目检查、构建和测试两份指南里的示例
 node dev/check-nsh.mjs /path/to/nsh               # 指定另一版 CLI 复测，离线时可设置 NSH_TSC 指向 TypeScript 7 编译器
 ```
