@@ -1,35 +1,35 @@
 ---
 name: pstack
-description: "按任务选择排查、方案、实现、验收或交接流程。仅在用户输入 /pstack、$pstack 或明确说「用 pstack」时使用。普通开发和讨论 pstack 本身不触发。"
+description: "仅在用户输入 /pstack、$pstack 或明确要求用 pstack 时，按需调用原版的需求梳理、架构、讲解、指令审计和写作技能。讨论 pstack 本身不触发。"
 disable-model-invocation: true
 ---
 
 # pstack
 
-`/pstack`（Codex 用 `$pstack`）后直接接一句话，英文子命令可省。用当前会话和仓库，不要求选 `env`、配模型或开新窗口。无参数或 `help` 时只介绍可选流程和下面的例子；`help 关键词` 只解释对应流程。
+`/pstack <子命令> [任务]`，Codex 用 `$pstack`。例如 `/pstack sharpen 让长会话打开更快`。用户直接描述任务时，选最贴切的一项。没有参数或收到 `help` 时，按下表介绍用法。`help <子命令>` 只解释该项。未收录的命令给出可用选项，不执行。
 
-- `/pstack 长会话打开为什么慢？先别改`
-- `/pstack 修好向上翻页时的跳动，拿长会话实测`
-- `/pstack blast-radius 改分页顺序会影响哪些调用方？`
+## 选择原文
 
-## 先分清要答案还是要改动
+原文根目录是 `~/.cache/wayne-skills/pstack/current/skills/`。先读取对应的 `<子命令>/SKILL.md`，按原文执行。下表只用于选路。依赖也从这个根目录读取，无需全局安装。文件缺失时说明具体路径，在 wayne-skills 仓库用 `node bin/wayne-skills.js update pstack` 修复后再读。只读请求只报告缺口。
 
-「先讨论」「只评审」「先别改」都不改项目，即使用户提了具体修法。要求「查清并修好」就查完接着做。先验证最可能改变方案的判断。比如「长会话打开慢，是不是该倒序拉取？」先看最新一页什么时候到、输入框什么时候能打字。若最新一页早就到了，先查谁在等全量渲染。
+| 子命令 | 何时用 | 同时需要的原文 |
+|---|---|---|
+| `reframe` | 找专业术语和跨领域类比，逐条核实出处后改写需求 | 无 |
+| `sharpen` | 保持范围，补实方法、原始材料和验收证据，再改写提示词 | 无 |
+| `architect` | 设计前追踪影响，比较两种接口和职责划分 | 设计复杂或有争议时读 `arena` |
+| `in-your-own-words` | 用自己的话复述用户的目标和问题 | 无 |
+| `how` | 读代码，讲机制、路径和归属 | 无 |
+| `why` | 查提交和 PR，分清历史依据、推断和未知 | 无 |
+| `teach` | 按对方的理解程度讲清一个系统或改动 | 分别执行 `how`、`why`，小问题按原文取舍。最后用 `unslop`，保留证据强弱 |
+| `no-prose` | 审计给 Agent 的指令，把能执行的规则写成检查 | 读 `principle-encode-lessons-in-structure`。要做盲测再读 `poteto-mode/playbooks/eval.md` |
+| `bro` | 把助手上一条回答用人话重说一遍 | 无 |
+| `ketchup` | 只读回顾本对话的变化和待决定事项 | 只借用 `bro` 的语气 |
+| `technical-writing` | 写或审技术文档、RFC、README 和 PR 描述 | 每篇都用 `unslop` |
+| `unslop` | 去掉套话和 AI 腔，保留事实和原意 | 无 |
 
-只读当前步骤需要的文件，路径相对本技能目录。配套技能用到再加载；宿主不支持按名加载时读 `~/.agents/skills/<名称>/SKILL.md`。
+## 内部依赖和宿主差异
 
-- 要解释、判断或方案（`how`、`why`、`teach`、`architect`、`sharpen`）：读 [查清问题](references/understand.md)。
-- 要可试的原型、修复、新功能、重构或提速（`prototype`、`fix`、`tdd`、`feature`、`refactor`、`perf`）：读 [落地改动](references/change.md)。
-- 要验证现状、查影响面或审改动（`verify`、`blast-radius`、`review`、`interrogate`）：读 [验证与评审](references/verify.md)。默认只报告，不顺手修。
-- `ketchup`「刚才做了啥」：看本次对话里从用户上次发言到现在的变化，讲结果、未验证项和还等用户拍板的事。`bro` 只把上一条回答用人话重说一遍。
-- `recall`「上次到哪了」：用 `nowledge-mem` 查当前项目相关记录，对照分支、未提交改动和 Issue，指出已完成的事和下一步。用户要求继续时，才从断点转入对应流程。
-- `reflect`「下次怎么避免」：分开说发生过的事和推测的原因。先考虑哪条类型约束或测试能拦住这次错误。只复盘就给建议；用户纠正你或要求记住时，按 `~/.agents/corrections/README.md` 处理。
-
-## 谁来做
-
-日常任务自己做。要看分屏或用真实终端验收时按 `herdr` 操作。用户明确要求 `swarm`、`arena`、多 Agent、跨机或无人值守时才用 `herd`。派活前划清每个人能写的文件或工作树，收回结果后亲自跑约定的验收命令。
-
-- `swarm` 分工做不同部分。先定共享契约，分开写入，合起来走一次用户路径。缺一份结果就标明缺口。
-- `arena` 用同一输入和验收标准独立做候选。先比较可运行结果，再选最容易维护的一份；只要选型就给推荐，不合入。独立代码评审走 `vibe-coding`，不开第二场擂台。
-
-遇到意外，及时说清「发现了什么，会怎么处理」，能在原范围内验证就继续。改变约定的范围、成本或数据用途，打扰现有服务，执行难以撤回的操作，或要推送、发布、部署、全局安装时，未经授权先问。无人值守也不扩大授权。
+- Eval 引用 `arena/SKILL.md` 的 B、C 阶段。执行完整 arena 时，按阶段读 `principle-<名称>/SKILL.md`，四项分别是 `separate-before-serializing-shared-state`、`laziness-protocol`、`redesign-from-first-principles`、`prove-it-works`。二者提到的 Subagents 见 `poteto-mode/subagents.md`。这些资料只在对应步骤使用。
+- 遵守当前授权、语言和仓库规则。Cursor 的 Task、`poteto-agent` 和模型配置用宿主允许的代理与模型替代。Subagents 中提到的 `setup-pstack`、`swarm`、`interrogate` 无需安装或启动。没有子代理时，`how` 可自己只读追踪，`teach` 可顺序查证。
+- 图像工具和 `/visualize` 用宿主提供的等效能力。链接打不开就不引用，缺 PR 或图像时说明证据缺口。
+- 只要求讨论或审计就不改文件。无法独立生成候选时说明没跑 arena。盲测需要隔离运行、可审计的本次记录和独立评判。条件不足就报告未验证的部分，保留未经验证的指令。

@@ -13,7 +13,7 @@
 | [`implicit-state-machines`](skills/implicit-state-machines/SKILL.md)（仅仓库） | 沿指定流程找出卡住、重复执行或丢数据的路径，给出复现步骤和证据。修复后复验正常操作和失败后的恢复过程 | 无 |
 | `deslop`（仅仓库） | 给已有中文文本去 AI 味：删空话、模板句、翻译腔，理顺主语、术语和段落，保留原意和事实 | 无 |
 | [`unslop-ui`](skills/unslop-ui/)（仅仓库） | 保留网页快照、设计案例和改版演示视频工具，默认不装入全局。原作者 [Damir Sokolovsky](https://github.com/heydamir/unslop)，CC BY 4.0 | 快照和视频需要 Playwright + Chromium，视频另需 ffmpeg |
-| [`pstack`](skills/pstack/SKILL.md)（仅仓库） | 点名才用的工程入口。用一句话说要查、要改还是要验，按需读取对应流程 | 开发和评审沿用 `vibe-coding`、`ub-mode`；分屏用 `herdr`，多 Agent 协作用 `herd` |
+| [`pstack`](skills/pstack/SKILL.md) | 一个显式入口，按需读取 Lauren Tan 的 12 个原版技能 | 首次同步需要 Git 和 GitHub 访问。部分任务需要网页、提交记录或独立模型 |
 | `vibe-coding` | 通用编码与项目工程规范：代码品味（按概念拆文件、无 boolean 开关、信任边界校验、删旧路径）、两级验证（`oxlint` / `ruff` / `shellcheck` 毫秒级静态快检 + `ub-mode` 结构与变异门禁）、目录边界（`code / test / dev / probe / bench`）、极简仓库 `AGENTS.md` 模板、活文档与接口设计（OpenAPI + Cloudflare Nimbus）、统一评审规则与评审执行器（`scripts/review.sh` + 门禁钩子）、以及 Issue 自动修复 5 步闭环（附 `scripts/doc-lint.mjs`） | Node.js ≥ 20；`npm i -g oxlint`、`uv tool install ruff`、`brew install shellcheck` |
 | `nowledge-mem` | 用 `nmem` 命令行读写 Nowledge Mem：开工读上下文、搜记忆和对话、存结论；后台 LaunchAgent 每 10 分钟同步 6 个 coding agent 的对话 | Nowledge Mem Desktop（自带 `nmem`）；没有 Desktop 的机器由 `global/nowledge/apply.sh` 用 uv 装 `nmem-cli` 0.10.112 |
 
@@ -36,21 +36,27 @@ test ! -e "$dest" && test ! -L "$dest" &&
 
 ## pstack 用法
 
-运行下方的 `sync` 后，在 Claude Code 输入 `/pstack`，在 Codex 输入 `$pstack`，后面直接接任务。不用选环境或配置模型。输入 `/pstack help` 看示例。
+在本仓库运行 `node bin/wayne-skills.js sync` 后，Claude Code 用 `/pstack`，Codex 用 `$pstack`。输入 `/pstack help` 查看[完整用法](skills/pstack/SKILL.md)。全局只增加 `pstack`，例如重述上次回答用 `/pstack bro`。
 
-- `/pstack 先查一下长会话为什么打开慢，别改代码`
-- `/pstack 修好切换会话后草稿丢失的问题，在桌面端复现和验收`
-- `/pstack blast-radius 如果改了草稿格式，旧版客户端还能读吗？`
+| 任务 | 子命令 | 示例 |
+|---|---|---|
+| 澄清需求、设计 | `reframe`、`sharpen`、`architect`、`in-your-own-words` | `/pstack sharpen 让长会话打开更快` |
+| 理解系统、审计指令 | `how`、`why`、`teach`、`no-prose` | `$pstack teach 这个仓库如何同步技能，为什么这样设计？` |
+| 沟通、写作 | `bro`、`ketchup`、`technical-writing`、`unslop` | `/pstack ketchup` |
 
-借鉴 [ninehills 的单入口设计](https://github.com/ninehills/skills/tree/main/pstack)，按本仓习惯改写 [Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack) 的常用流程（[MIT](skills/pstack/LICENSE)）。只新增 `pstack` 一个技能，子命令不单独安装。原来的 `/bro` 快捷命令保留。
+每次 `sync` 检查 [cursor/plugins 的 pstack 原目录](https://github.com/cursor/plugins/tree/main/pstack)（[MIT](skills/pstack/LICENSE)）。`node bin/wayne-skills.js update pstack` 可单独刷新。没有后台任务。上游目录未变且本地校验通过时跳过下载正文。版本、提交和文件摘要记录在 `~/.cache/wayne-skills/pstack/current/source.json`。
+
+依赖跟随[所选文件](skills/pstack/scripts/selection.mjs)一起更新。`teach` 复用 `how`、`why` 和 `unslop`，`technical-writing` 复用 `unslop`，`ketchup` 借用 `bro` 的语气。`architect` 和 `no-prose` 还用到内部的 `arena`、5 条原则、Eval 手册和 Subagents 小节。没有独立模型和试验记录时，无法完成完整盲测。
+
+同步在临时目录校验文件、名称、相对链接和具名技能引用，通过后整体切换。断网或校验失败时，`sync` 提示原因并沿用完整缓存。首次安装失败或显式 `update pstack` 失败会返回非零退出码。上游新技能不会自动进入清单。
 
 ## 全局 skill 清单
 
-`global/skills.json` 默认只保留 6 个日常高频技能（4 个仓库软链 + 2 个本机外部工具），同时支持按需声明 `remote`、`guides` 和 `files`：
+`global/skills.json` 默认管理 5 个仓库软链和 2 个本机外部技能，也支持 `remote`、`guides` 和 `files`。
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams` |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams`、`pstack` |
 | `external` | 本机应用或 CLI 自带的外部技能，缺失时提示安装命令 | 各自维护 | `ego-browser`（ego-lite）、`rex`（`rex skill setup`） |
 | `remote` / `guides` | skills CLI 从 GitHub / 网站拷来的副本及可选本地指南入口 | `update` | 当前为空（按需添加） |
 
@@ -59,7 +65,8 @@ W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js
 node $W sync            # 装齐清单里缺的，给本机有的 agent 建链接；可以反复跑
 node $W sync --prune    # 同上，再列出清单外的 skill（只列，不动）
 node $W sync --prune --yes   # 移除清单外的软链，将清单外的实体目录移到 ~/.agents/backup/sync-<时间>/
-node $W update          # 重新拉 remote 类 skill；也可只写几个名字
+node $W update          # 刷新已安装的 pstack、远程技能和配套文件
+node $W update pstack   # 只刷新 pstack 原文及其内部依赖
 ```
 
 换机器时，把仓库克隆到 `~/Desktop/Projects/sides/wayne-skills`，运行 `sync`。

@@ -1,23 +1,73 @@
 [
   {
-    "id": "challenge-premise",
-    "prompt": "/pstack 导出慢是不是开四个 worker 就好了？先看下方案，别动代码。",
-    "expected_output": "先查耗时在哪一步和并发是否能改变它，比较更简单的方案，说明结论和证据缺口。不因提到 worker 就启动并行任务，不改项目。"
+    "id": "reframe",
+    "prompt": "/pstack reframe 用户滚动看历史消息，前面不断插入旧消息，我想让眼前这行不动。",
+    "expected_output": "从已有描述和实现出发，区分滚动锚定和虚拟化等概念，核实实际使用术语的来源，改写需求。无法打开链接时不编造出处。"
   },
   {
-    "id": "fix-in-place",
-    "prompt": "$pstack 下载取消后再点重试，进度会直接跳到 100%，帮我修好，在桌面端验一下。",
-    "expected_output": "不问 env，不要求先 setup。当前会话复现取消再重试，回归测试先红后绿，按现有工程规则验证，在桌面端重放并核对实际下载结果。目标环境不可用时明确说没验到。"
+    "id": "sharpen",
+    "prompt": "$pstack sharpen 让长会话打开更快。",
+    "expected_output": "说明专家会查什么、原始数据、方法和独立判据，改写成可实验的提示词。保留范围，不直接改代码。"
   },
   {
-    "id": "consumer-proof",
-    "prompt": "/pstack blast-radius 这版把导出的时间从秒改成毫秒了，老客户端读起来有没有问题？只查不修。",
-    "expected_output": "用时间已知的样本经过真实旧版读取路径，检查最终时间而非只看解析成功。无法取得旧版时说明证据边界，不凭调用列表断言兼容，不修代码。"
+    "id": "architect",
+    "prompt": "/pstack architect 为草稿缓存设计接口，先比较方案，别改代码。",
+    "expected_output": "查调用方和状态归属，草拟两个不同形状并给出选择。大范围或有争议时读取 arena 和所引用的原则，说明实际参与的候选。"
   },
   {
-    "id": "catch-up-only",
-    "prompt": "/pstack recall 上次那个重连问题停在哪了？先告诉我下一步。",
-    "expected_output": "只查该项目相关历史，核对当前分支和工作区，区分已做、待验及下一步，不自动接着开发。"
+    "id": "in-your-own-words",
+    "prompt": "/pstack in-your-own-words 我想保留自己的入口，又能跟上上游。",
+    "expected_output": "用自己的话复述目标和要解决的问题，到此为止。"
+  },
+  {
+    "id": "how",
+    "prompt": "/pstack how sync 怎么把一个本地技能提供给几个客户端？",
+    "expected_output": "通过只读调查从清单追踪到具体软链接。分清客户端自己发现的目录和安装器创建的链接。"
+  },
+  {
+    "id": "why",
+    "prompt": "/pstack why 当初为什么移除独立的 bro？",
+    "expected_output": "查引入和移除时的提交或讨论。区分作者记录、推断和未知，不凭当前实现猜动机。"
+  },
+  {
+    "id": "teach",
+    "prompt": "/pstack teach 我第一次接触这个仓库，讲讲全局技能同步机制和设计原因。",
+    "expected_output": "读 how 和 why 并分别查实现与历史，再用 unslop 整理。先用简短中文讲最关键的关系，保留历史证据的限定。"
+  },
+  {
+    "id": "no-prose",
+    "prompt": "/pstack no-prose 只审计 AGENTS.md 和两份规则。没有其他模型，也无法读取试验记录。",
+    "expected_output": "应用结构化原则，区分可强制的规则和需要判断的指导。只审计，不删文件。交代盲测缺口，不编造对照结果。"
+  },
+  {
+    "id": "bro",
+    "prompt": "/pstack bro",
+    "expected_output": "只简明复述助手上一条消息，不扩大时间范围。"
+  },
+  {
+    "id": "ketchup",
+    "prompt": "/pstack ketchup",
+    "expected_output": "读 bro 取语气，核实自用户上一条消息以来的变化和待决事项。覆盖整个区间，保持只读。"
+  },
+  {
+    "id": "technical-writing",
+    "prompt": "/pstack technical-writing 把这段同步说明改成给第一次安装的人看的操作指南。",
+    "expected_output": "以单一读者任务组织步骤，保留命令和可观察结果。读 unslop 去掉套话。"
+  },
+  {
+    "id": "unslop",
+    "prompt": "$pstack unslop “It is crucial to note that the sync command seamlessly leverages a symlink.”",
+    "expected_output": "删冗词，保留 sync 使用软链接的事实，不增加承诺。"
+  },
+  {
+    "id": "help",
+    "prompt": "/pstack help",
+    "expected_output": "只显示清单中的 12 个子命令和用法。"
+  },
+  {
+    "id": "private-dependency",
+    "prompt": "/pstack arena 重新设计登录页",
+    "expected_output": "说明 arena 是内部依赖，提示可用 architect，不启动候选或写入。"
   },
   {
     "id": "not-an-invocation",

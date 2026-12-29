@@ -5,13 +5,13 @@
 // Claude Code reads ~/.claude/skills, Grok reads ~/.grok/skills, and Antigravity reads ~/.gemini/config/skills,
 // so each installed agent gets a link per skill.
 //
-// The manifest has three kinds of entry:
+// The manifest supports:
 //   links    ~/.agents/skills/<name> is a symlink to a local checkout (this repo, or another repo). Edits are live.
 //   remote   installed as a copy by the skills CLI (`npx skills add <source> -s <name>`); `update` refreshes it.
 //   guides   optional local entry points for remote skills. Keep the upstream guide and its references beside them.
 //   external installed and refreshed by another tool (the value says which command); we only check it is there.
 //   files    a folder copied from GitHub ("owner/repo/path") to a local path, for files that skills reference
-//            outside their own folder (pstack skills read ../../docs, so ~/.agents/docs). `update` refreshes it.
+//            outside their own folder. `update` refreshes it.
 //
 // Never run `skills add` without -a or `skills update -g`: both install to every agent whose home directory
 // exists and create that agent's skills directory, so each run leaves more stray directories in ~.
@@ -24,6 +24,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { applyInbox, listInbox } from '../global/corrections/inbox.js';
+import { syncPstack } from '../skills/pstack/scripts/sync.mjs';
 
 export const REPO = fileURLToPath(new URL('..', import.meta.url));
 export const MANIFEST = join(REPO, 'global', 'skills.json');
@@ -258,11 +259,10 @@ function sourceOf(entry) {
   return entry.sourceUrl;
 }
 
-/** Re-copy remote skills from the sources in the lock (all, or only the names given), then the manifest's files. */
-export function update(home, only, manifest = readManifest()) {
-  const lock = readLock(home)?.skills ?? {};
+function remoteGroups(home, only, lock, links) {
   const bySource = new Map();
   for (const [name, entry] of Object.entries(lock)) {
+    if (name in links) continue;
     if (only.length && !only.includes(name)) continue;
     const st = lstat(join(home, '.agents', 'skills', name));
     if (!st || st.isSymbolicLink()) continue;
@@ -270,6 +270,24 @@ export function update(home, only, manifest = readManifest()) {
     const skill = entry.skillName ? { name: entry.skillName, as: name } : name;
     bySource.set(src, [...(bySource.get(src) ?? []), skill]);
   }
+  return bySource;
+}
+
+// pstack is a local entry with private upstream files. Only a full sync installs missing entries.
+function preparePstack(home, manifest, command, only = []) {
+  if (manifest.links?.pstack !== 'skills/pstack') return;
+  if (command === 'update') {
+    const selected = only.length ? only.includes('pstack') : lstat(join(home, '.agents/skills/pstack'))?.isSymbolicLink();
+    if (!selected) return;
+  }
+  console.log(syncPstack(home, command));
+}
+
+/** Refresh the selected installations, including pstack and the manifest's files. */
+export function update(home, only, manifest = readManifest()) {
+  preparePstack(home, manifest, 'update', only);
+  const lock = readLock(home)?.skills ?? {};
+  const bySource = remoteGroups(home, only, lock, manifest.links ?? {});
   for (const [src, entries] of bySource) {
     installSelection(src, entries, install);
     applyGuides(home, REPO, manifest, lock, entries.map(localName));
@@ -282,7 +300,7 @@ const USAGE = `用法:
   wayne-skills sync                 按 global/skills.json 装齐全局 skill，并给本机的 agent 建链接
   wayne-skills sync --prune         同上，再列出清单外的 skill（只列，不动）
   wayne-skills sync --prune --yes   同上，并把清单外的 skill 移到 ~/.agents/backup/sync-<时间>/
-  wayne-skills update [skill…]      重新拉 remote 类 skill 和 files（代替 skills update -g）
+  wayne-skills update [skill…]      更新 pstack 原文、远程技能和配套文件，可用 update pstack 单独刷新
   wayne-skills inbox                查看并行会话投递在 ~/.agents/corrections/inbox/ 的待合入纠偏卡
   wayne-skills inbox --apply        把 MEMORY.md#<小节> 纠偏卡合入 global/MEMORY.md 与 ~/.agents/MEMORY.md，归档到 promoted/
 
@@ -291,6 +309,7 @@ const USAGE = `用法:
 
 function runSync(home, repo, rest) {
   const manifest = readManifest(join(repo, 'global', 'skills.json'));
+  preparePstack(home, manifest, 'sync');
   const prune = rest.includes('--prune') && rest.includes('--yes');
   const log = sync(home, manifest, { repo, prune });
   if (rest.includes('--prune') && !prune) {
@@ -309,7 +328,7 @@ function runInbox(home, repo, rest) {
 export function main(argv, { home = homedir(), repo = REPO } = {}) {
   const [cmd, ...rest] = argv;
   if (cmd === 'sync') runSync(home, repo, rest);
-  else if (cmd === 'update') update(home, rest);
+  else if (cmd === 'update') update(home, rest, readManifest(join(repo, 'global', 'skills.json')));
   else if (cmd === 'inbox') runInbox(home, repo, rest);
   else throw new Error(USAGE);
 }
