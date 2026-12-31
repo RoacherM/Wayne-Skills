@@ -1,5 +1,7 @@
 {
   "links": {
+    "herd": "skills/herd",
+    "herdr": "skills/herdr",
     "nowledge-mem": "skills/nowledge-mem",
     "pstack": "skills/pstack",
     "terminal-diagrams": "skills/terminal-diagrams",
@@ -7,7 +9,6 @@
     "vibe-coding": "skills/vibe-coding"
   },
   "external": {
-    "ego-browser": "随 ego lite 应用安装",
-    "rex": "rex skill setup"
+    "ego-browser": "随 ego lite 应用安装"
   }
 }

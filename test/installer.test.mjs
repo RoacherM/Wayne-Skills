@@ -93,7 +93,7 @@ test('ordinary sync keeps remote aliases and unrelated lock entries, dropping on
   const alias = { source: 'anthropics/skills', skillName: 'skill-creator' };
   const keep = { 'skill-forge': alias, 'other-tool': { source: 'other/repo' } };
   for (const name of Object.keys(keep)) skill(join(home, '.agents/skills', name));
-  writeFileSync(lock, JSON.stringify({ version: 3, skills: { ...keep, 'ub-mode': {}, rex: {} } }));
+  writeFileSync(lock, JSON.stringify({ version: 3, skills: { ...keep, 'ub-mode': {}, 'ego-browser': {} } }));
   const manifest = {
     ...readManifest(),
     remote: { 'anthropics/skills': [{ name: 'skill-creator', as: 'skill-forge' }] },
@@ -102,10 +102,10 @@ test('ordinary sync keeps remote aliases and unrelated lock entries, dropping on
   assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, keep);
 });
 
-test('the repo manifest links pstack once alongside the four core skills and keeps ego-browser and rex external', () => {
+test('the repo manifest links pstack once alongside the six core skills and keeps ego-browser external', () => {
   const manifest = readManifest();
-  assert.deepEqual(Object.keys(manifest.links).sort(), ['nowledge-mem', 'pstack', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
-  assert.deepEqual(Object.keys(manifest.external).sort(), ['ego-browser', 'rex']);
+  assert.deepEqual(Object.keys(manifest.links).sort(), ['herd', 'herdr', 'nowledge-mem', 'pstack', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
+  assert.deepEqual(Object.keys(manifest.external).sort(), ['ego-browser']);
   assert.equal(manifest.remote, undefined);
   for (const p of Object.values(manifest.links)) {
     if (!p.startsWith('~/')) assert.ok(existsSync(join(REPO, p, 'SKILL.md')), p);
@@ -279,14 +279,14 @@ test('update restores a local guide after the CLI replaces the folder and leaves
   assert.equal(readFileSync(join(root, 'nsh-design-guides/SKILL.md'), 'utf8'), 'previous');
 });
 
-test('sync keeps external ego-browser and rex while pruning retired skills from global discovery', () => {
+test('sync keeps external ego-browser while pruning retired skills from global discovery', () => {
   const home = fresh();
   const root = join(home, '.agents/skills');
   const claude = join(home, '.claude/skills');
   const manifest = readManifest();
-  for (const name of ['ego-browser', 'rex']) skill(join(root, name), name);
-  skill(join(claude, 'rex'), 'local Rex copy');
-  const retired = ['unslop-ui', 'herdr', 'herd', 'deslop', 'implicit-state-machines'];
+  skill(join(root, 'ego-browser'), 'ego-browser');
+  skill(join(claude, 'ego-browser'), 'local ego-browser copy');
+  const retired = ['unslop-ui', 'deslop', 'implicit-state-machines'];
   const legacyLinks = Object.fromEntries(retired.map((name) => [name, `skills/${name}`]));
   sync(home, { links: legacyLinks });
   for (const name of retired) assert.ok(existsSync(join(claude, name, 'SKILL.md')));
@@ -295,11 +295,11 @@ test('sync keeps external ego-browser and rex while pruning retired skills from 
   sync(home, manifest, { installRemote });
   for (const dir of [root, claude]) {
     for (const name of retired) assert.ok(!readdirSync(dir).includes(name), name);
-    for (const name of ['ego-browser', 'rex', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
+    for (const name of ['ego-browser', 'herd', 'herdr', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
       assert.ok(existsSync(join(dir, name, 'SKILL.md')), name);
     }
   }
-  assert.equal(readFileSync(join(claude, 'rex/SKILL.md'), 'utf8'), 'local Rex copy');
+  assert.equal(readFileSync(join(claude, 'ego-browser/SKILL.md'), 'utf8'), 'local ego-browser copy');
 });
 
 test('sync fetches a files entry only when its destination is missing', () => {
