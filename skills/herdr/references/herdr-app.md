@@ -1,6 +1,6 @@
 # Herdr.app：在用户看得到的地方工作
 
-**当前对话占满左列，右列从上到下排任务，底部是共用 Terminal。** 只用 `herdr-app` 管布局，`hc` 管终端。使用和 `herd` 相同的两个命令，避免不同 Agent 各自拼布局。下文 `H` 指向 `herd` skill 的 `bin`，本机默认 `H="$HOME/.agents/skills/herd/bin"`。
+**当前对话占满左列，右列从上到下排任务，底部是共用 Terminal。** 只用 `herdr-app` 管布局，`hc` 管终端。使用和 `herd` 相同的两个命令，避免不同 Agent 各自拼布局。下文 `H` 指向同仓 `herd` 的 `bin`，本机通过 `herdr` 软链定位：`H="$(realpath "$HOME/.agents/skills/herdr")/../herd/bin"`。
 
 ## 只跑命令，不启动 Agent
 
@@ -12,7 +12,7 @@
 ## 用户要求开 Agent 时
 
 1. 原窗口是协调者。先列出预期、能推翻它的反例和可复验的通过条件，给 Worker 一手材料（路径、版本、会话 ID）。仅需一个 Worker 时右上做事、右下跑命令。用户指定 Reviewer 时排在实现者下面、Terminal 上面，独立审核一次冻结的改动。
-2. 读 `herd` skill 的任务书和分屏流程。即使只有一个 Worker，也只在 `roster.json` 里填这一人。`"$H/herd-layout" "$P"` 预览，`"$H/herd-layout" "$P" --apply` 创建并绑定。核对后才发 `[start]`。不要再用启动参数、手工键入或群发重复派工。
+2. 读同仓 [`herd/SKILL.md`](../../herd/SKILL.md) 的任务书和分屏流程。即使只有一个 Worker，也只在 `roster.json` 里填这一人。`"$H/herd-layout" "$P"` 预览，`"$H/herd-layout" "$P" --apply` 创建并绑定。核对后才发 `[start]`。不要再用启动参数、手工键入或群发重复派工。
 3. 继续旧任务时，先看本页的绑定和原帖。复用原 Worker 和 Terminal。若用户指定的是已有非 Herd 分屏，先核实目标、前台程序和空闲状态，再按用户要求操作，不擅自纳入团队。
 4. 结果走公告板和报告文件。子窗口不能向左屏 `hc send`，会把用户没打完的话一起提交。主会话读报告、核对原始证据，在右下角复跑验收。汇报实测结论、反例、未覆盖边界和需要用户决定的取舍。
 

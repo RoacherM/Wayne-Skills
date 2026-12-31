@@ -102,9 +102,9 @@ test('ordinary sync keeps remote aliases and unrelated lock entries, dropping on
   assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, keep);
 });
 
-test('the repo manifest links pstack once alongside the six core skills and keeps ego-browser external', () => {
+test('the repo manifest links pstack once alongside the five core skills and keeps ego-browser external', () => {
   const manifest = readManifest();
-  assert.deepEqual(Object.keys(manifest.links).sort(), ['herd', 'herdr', 'nowledge-mem', 'pstack', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
+  assert.deepEqual(Object.keys(manifest.links).sort(), ['herdr', 'nowledge-mem', 'pstack', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
   assert.deepEqual(Object.keys(manifest.external).sort(), ['ego-browser']);
   assert.equal(manifest.remote, undefined);
   for (const p of Object.values(manifest.links)) {
@@ -286,7 +286,7 @@ test('sync keeps external ego-browser while pruning retired skills from global d
   const manifest = readManifest();
   skill(join(root, 'ego-browser'), 'ego-browser');
   skill(join(claude, 'ego-browser'), 'local ego-browser copy');
-  const retired = ['unslop-ui', 'deslop', 'implicit-state-machines'];
+  const retired = ['unslop-ui', 'herd', 'deslop', 'implicit-state-machines'];
   const legacyLinks = Object.fromEntries(retired.map((name) => [name, `skills/${name}`]));
   sync(home, { links: legacyLinks });
   for (const name of retired) assert.ok(existsSync(join(claude, name, 'SKILL.md')));
@@ -295,7 +295,7 @@ test('sync keeps external ego-browser while pruning retired skills from global d
   sync(home, manifest, { installRemote });
   for (const dir of [root, claude]) {
     for (const name of retired) assert.ok(!readdirSync(dir).includes(name), name);
-    for (const name of ['ego-browser', 'herd', 'herdr', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
+    for (const name of ['ego-browser', 'herdr', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
       assert.ok(existsSync(join(dir, name, 'SKILL.md')), name);
     }
   }
