@@ -53,13 +53,13 @@ test ! -e "$dest" && test ! -L "$dest" &&
 
 ## 全局 skill 清单
 
-`global/skills.json` 默认管理 7 个仓库软链和 1 个本机外部技能，也支持 `remote`、`guides` 和 `files`。
+`global/skills.json` 默认管理 7 个仓库软链、3 个远程技能和 1 个本机外部技能，也支持 `guides` 和 `files`。
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
 | `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `collab`、`herdr`、`vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams`、`pstack` |
 | `external` | 本机应用或 CLI 自带的外部技能，缺失时提示安装命令 | 各自维护 | `ego-browser`（ego-lite） |
-| `remote` / `guides` | skills CLI 从 GitHub / 网站拷来的副本及可选本地指南入口 | `update` | 当前为空（按需添加） |
+| `remote` / `guides` | skills CLI 从 GitHub / 网站拷来的副本及可选本地指南入口 | `update` | `skill-forge`（`anthropics/skills` 的 `skill-creator`）、`lark-doc`、`lark-shared` |
 
 ```bash
 W=~/Desktop/Projects/sides/wayne-skills/bin/wayne-skills.js

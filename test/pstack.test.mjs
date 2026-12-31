@@ -7,7 +7,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { REPO } from '../bin/wayne-skills.js';
+import { readManifest, REPO } from '../bin/wayne-skills.js';
 
 const commands = [
   'reframe', 'sharpen', 'architect', 'in-your-own-words',
@@ -48,6 +48,12 @@ function fixture(t) {
   };
   mkdirSync(remote);
   mkdirSync(join(home, '.claude'));
+  for (const entry of Object.values(readManifest().remote ?? {}).flat()) {
+    const name = typeof entry === 'string' ? entry : entry.as;
+    const dir = join(home, '.agents/skills', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: Fixture\n---\n`);
+  }
   writeFileSync(join(home, 'npx'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   git('init', '-q', '-b', 'main');
   git('config', '--global', `url.${remote}.insteadOf`, 'https://github.com/cursor/plugins.git');

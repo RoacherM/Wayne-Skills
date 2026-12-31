@@ -102,11 +102,14 @@ test('ordinary sync keeps remote aliases and unrelated lock entries, dropping on
   assert.deepEqual(JSON.parse(readFileSync(lock, 'utf8')).skills, keep);
 });
 
-test('the repo manifest links pstack once alongside the six core skills and keeps ego-browser external', () => {
+test('the repo manifest links pstack once alongside the six core skills and keeps skill-forge, lark skills remote and ego-browser external', () => {
   const manifest = readManifest();
   assert.deepEqual(Object.keys(manifest.links).sort(), ['collab', 'herdr', 'nowledge-mem', 'pstack', 'terminal-diagrams', 'ub-mode', 'vibe-coding']);
+  assert.deepEqual(manifest.remote, {
+    'anthropics/skills': [{ name: 'skill-creator', as: 'skill-forge' }],
+    'https://open.feishu.cn/lark-cli/skills/regular': ['lark-doc', 'lark-shared'],
+  });
   assert.deepEqual(Object.keys(manifest.external).sort(), ['ego-browser']);
-  assert.equal(manifest.remote, undefined);
   for (const p of Object.values(manifest.links)) {
     if (!p.startsWith('~/')) assert.ok(existsSync(join(REPO, p, 'SKILL.md')), p);
   }
@@ -295,7 +298,7 @@ test('sync keeps external ego-browser while pruning retired skills from global d
   sync(home, manifest, { installRemote });
   for (const dir of [root, claude]) {
     for (const name of retired) assert.ok(!readdirSync(dir).includes(name), name);
-    for (const name of ['ego-browser', 'collab', 'herdr', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
+    for (const name of ['ego-browser', 'skill-forge', 'lark-doc', 'lark-shared', 'collab', 'herdr', 'pstack', 'vibe-coding', 'ub-mode', 'nowledge-mem', 'terminal-diagrams']) {
       assert.ok(existsSync(join(dir, name, 'SKILL.md')), name);
     }
   }

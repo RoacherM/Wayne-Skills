@@ -8,6 +8,10 @@
     "ub-mode": "skills/ub-mode",
     "vibe-coding": "skills/vibe-coding"
   },
+  "remote": {
+    "anthropics/skills": [{ "name": "skill-creator", "as": "skill-forge" }],
+    "https://open.feishu.cn/lark-cli/skills/regular": ["lark-doc", "lark-shared"]
+  },
   "external": {
     "ego-browser": "随 ego lite 应用安装"
   }
