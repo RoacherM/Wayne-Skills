@@ -8,6 +8,7 @@
 |---|---|---|
 | `terminal-diagrams` | 用户在终端里读回复时，agent 不发 ```mermaid 源码，而是用 `mmd2txt` 渲染成框线字符图再贴 | [`mmd2txt`](https://github.com/RoacherM/mmd2txt)，`npm install -g github:RoacherM/mmd2txt` |
 | `ub-mode` | 写代码、改代码时用三件外部量具打分（`crapper` 复杂度×覆盖率 CRAP < 10、`dryer` 结构重复、`mutator` 变异测试）加本地跨语言静态门禁 `ub check`（Python/JS/TS/Rust 测试诚实度与静默空返回兜底）。上游三件套是 Uncle Bob 的 [crapper](https://github.com/unclebob/crapper) / [dryer](https://github.com/unclebob/dryer) / [mutator](https://github.com/unclebob/mutator)（0BSD），原样内置在 `skills/ub-mode/tools/`（`vendor.sh` 可直接同步上游）；`check` 独立放在 `skills/ub-mode/check/`，`scripts/ub` 共用 `~/.cache/ub-mode` 里的单一 uv Python 环境并附带 Python `.venv` 预检 | [uv](https://docs.astral.sh/uv/)、Python 3.11–3.14（uv 会自己下载） |
+| [`collab`](skills/collab/SKILL.md) | 基于 Herdr（`hc` + `herdr-app`）原生通信的轻量多窗协作：拉起可见窗格/专属协作 Tab、自由互相通信、Leader 实时监督与 steer、独立验收；无公告板与轮询守护进程 | 本机 Herdr.app 与 `hc` |
 | [`herdr`](skills/herdr/SKILL.md) | 操作分屏和终端。在 Herdr.app 里让 Agent 用右下角的 Terminal 跑脚本、测试和构建，可以直接看输出、退出码和历史 | Herdr.app + 同仓 `herd`；旧终端版用 `herdr --skill` |
 | [`herd`](skills/herd/SKILL.md)（仅仓库） | 协调多个 Agent。原对话在左，右侧按分工竖排，共用底部 Terminal。公告板记录派工、求助、交接、打回和交付，支持跨机协作。改编自 [ythx-101/herd-skill](https://github.com/ythx-101/herd-skill)（MIT） | Python 3.11+；自动分屏需要本机 Herdr.app、`hc` 和 zsh |
 | [`implicit-state-machines`](skills/implicit-state-machines/SKILL.md)（仅仓库） | 沿指定流程找出卡住、重复执行或丢数据的路径，给出复现步骤和证据。修复后复验正常操作和失败后的恢复过程 | 无 |
@@ -52,11 +53,11 @@ test ! -e "$dest" && test ! -L "$dest" &&
 
 ## 全局 skill 清单
 
-`global/skills.json` 默认管理 6 个仓库软链和 1 个本机外部技能，也支持 `remote`、`guides` 和 `files`。
+`global/skills.json` 默认管理 7 个仓库软链和 1 个本机外部技能，也支持 `remote`、`guides` 和 `files`。
 
 | 类别 | `~/.agents/skills/<name>` 是什么 | 怎么更新 | 现在有 |
 |---|---|---|---|
-| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `herdr`、`vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams`、`pstack` |
+| `links` | 软链到本地仓库（相对路径指本仓库，`~/` 指 home） | 改仓库就生效 | `collab`、`herdr`、`vibe-coding`、`ub-mode`、`nowledge-mem`、`terminal-diagrams`、`pstack` |
 | `external` | 本机应用或 CLI 自带的外部技能，缺失时提示安装命令 | 各自维护 | `ego-browser`（ego-lite） |
 | `remote` / `guides` | skills CLI 从 GitHub / 网站拷来的副本及可选本地指南入口 | `update` | 当前为空（按需添加） |
 

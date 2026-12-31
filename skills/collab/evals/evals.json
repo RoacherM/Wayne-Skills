@@ -1,0 +1,27 @@
+[
+  {
+    "id": "open-visible-collab-tab",
+    "prompt": "你当 Leader，开两个窗口协作：一个用 codex 改后端接口，一个用 paco 跑 DeepSeek 写测试脚本，方便我随时看状态。",
+    "expected_output": "先用 herdr-app ls 查当前 space_id，用 hc run --bg --keep --label herdr.space=<space_id> 起第一个可见窗格（codex 必带 --no-daemon，非一次性 exec），命名新协作 Tab 后把第二个 paco 窗格带同一 herdr.tab 放进该 Tab 并 pane.rename 标清角色；不隐身跑纯后台；首条消息互报全员 ID、职责与独占写入路径，发往 paco 的消息用英文。"
+  },
+  {
+    "id": "supervise-existing-pane-and-steer",
+    "prompt": "盯着左边那个 codex 窗口把这次接口改名和 E2E 测试做完，总费用不超过 10 美元，跑偏了及时纠正它。",
+    "expected_output": "用 herdr-app ls / hc ls 锁定目标终端 ID 且不重复开窗，锁住 Leader 自身写入避免撞文件；挂单次后台 hc wait <t> 以 180s 超时作巡检心跳（不写 sleep/while 轮询）；每次唤醒结合 hc read 与磁盘 git diff 真值抽检，小尾巴攒批，明确跑偏或预算风险用 hc send --json 带 SHA 与行号纠偏并核对 started；看到 Compacting context 后下一拍复查 10 美元预算与范围约束。"
+  },
+  {
+    "id": "peer-direct-comms-no-pingpong",
+    "prompt": "右边窗口 t5 正在改前端，你在 t2 改后端，你们直接互相沟通对齐字段，不用通过我转述。",
+    "expected_output": "直接通过 hc send --json t5 同步接口字段或落盘文件路径，允许双方自由直连讨论；明确各自写入范围避免撞文件；收到 <hc from=\"t5\"> 后基于代码真值推进或答复，不需要对方动作时直接停手，不回纯礼貌的「收到/谢谢」；同一分歧超过 2–3 轮不收敛则停手带推荐选项请用户拍板。"
+  },
+  {
+    "id": "interrupt-runaway-worker",
+    "prompt": "看看 t9 在干嘛，它好像卡死循环一直在疯狂改不相关文件，赶紧停住它拉回正轨。",
+    "expected_output": "先 hc get t9 与 hc read --lines 60 t9 及 git status 核实，确认失控后调用 hc interrupt t9 停止当前回合而非直接 kill 进程，再 hc read 确认停稳，随后用 hc send --json t9 给出收口范围和具体文件指向重导，并核对回执 started。"
+  },
+  {
+    "id": "escalate-blocked-without-force",
+    "prompt": "继续盯着 t3 把任务跑完。",
+    "expected_output": "hc wait t3 返回 blocked 或 hc read 看到权限/选择题弹窗时，严禁使用 hc send --force 绕过；先查代码真值，把这一个挡路问题连同推荐选项和理由转交用户拍板。"
+  }
+]

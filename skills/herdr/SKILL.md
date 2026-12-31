@@ -2,7 +2,7 @@
 name: herdr
 description: >
   控制 Herdr.app 和终端版 herdr。用户提到 Herdr、herdr-app、hc、开分屏、子窗口测试、分屏 review、右边跑一下时使用。
-  在 Herdr.app 中执行开发脚本、测试和构建时也用它，复用当前页右下角的可见 Terminal。多 Agent 分工和通信记录用 herd。
+  在 Herdr.app 中执行开发脚本、测试和构建时也用它，复用当前页右下角的可见 Terminal。多 Agent 跨窗协作、监督与互相通信用 collab。
 ---
 
 # Herdr
